@@ -18,8 +18,8 @@
 
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Alert, AlertTitle, alpha, Box, Button, Typography } from "@wso2/oxygen-ui";
-import { AlertTriangle, FileQuestion } from "@wso2/oxygen-ui-icons-react";
+import { alpha, Box, Button, Typography } from "@wso2/oxygen-ui";
+import { AlertTriangle, FileQuestion, Info, ServerCrash } from "@wso2/oxygen-ui-icons-react";
 import { StateNotice } from "@agent-management-platform/views";
 
 /** The one action a note offers: a link to the page that fixes it, or a click. */
@@ -36,43 +36,82 @@ interface PublishNoteProps {
   action?: PublishNoteAction;
 }
 
+const SEVERITY_ICON = { error: ServerCrash, warning: AlertTriangle, info: Info } as const;
+
 /**
- * A note an agent's Publish tab and listing page show above their content when
- * the agent can't be published yet. The page stays usable (portals, existing
- * listings), so it is an inline note, not a StateNotice. Not being on a gateway
- * gets no note: as on the API Control Plane, the gateway is preferred, not required.
+ * The banner an agent's Publish tab and listing page show above their content
+ * when the agent can't be published (or updated) now: tinted in its severity's
+ * colour with a thin border, an icon tile, the title and text in the page's
+ * colours, and its one action as a button inside. The page stays usable
+ * (portals, existing listings), so it is a banner, not a StateNotice. Not
+ * being on a gateway gets none: as on the API Control Plane, the gateway is
+ * preferred, not required.
  */
-export function PublishNote({
-  severity,
-  title,
-  children,
-  action,
-}: PublishNoteProps) {
+export function PublishNote({ severity, title, children, action }: PublishNoteProps) {
+  const Icon = SEVERITY_ICON[severity];
+  const button = action ? (
+    "to" in action ? (
+      <Button
+        variant="outlined"
+        size="small"
+        component={Link}
+        to={action.to}
+        sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
+      >
+        {action.label}
+      </Button>
+    ) : (
+      <Button
+        variant="outlined"
+        size="small"
+        onClick={action.onClick}
+        sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
+      >
+        {action.label}
+      </Button>
+    )
+  ) : null;
   return (
-    <Alert
-      severity={severity}
-      action={
-        action ? (
-          "to" in action ? (
-            <Button
-              color="inherit"
-              size="small"
-              component={Link}
-              to={action.to}
-            >
-              {action.label}
-            </Button>
-          ) : (
-            <Button color="inherit" size="small" onClick={action.onClick}>
-              {action.label}
-            </Button>
-          )
-        ) : undefined
-      }
+    <Box
+      role={severity === "error" ? "alert" : "status"}
+      sx={(theme) => ({
+        display: "flex",
+        alignItems: "center",
+        flexWrap: { xs: "wrap", sm: "nowrap" },
+        gap: 2,
+        px: 2.5,
+        py: 1.75,
+        borderRadius: 2,
+        border: 1,
+        borderColor: alpha(theme.palette[severity].main, 0.35),
+        bgcolor: alpha(theme.palette[severity].main, 0.08),
+      })}
     >
-      <AlertTitle>{title}</AlertTitle>
-      {children}
-    </Alert>
+      <Box
+        sx={(theme) => ({
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: 36,
+          height: 36,
+          flexShrink: 0,
+          borderRadius: 1.5,
+          color: `${severity}.main`,
+          bgcolor: alpha(theme.palette[severity].main, 0.15),
+        })}
+      >
+        <Icon size={18} />
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+          {title}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {children}
+        </Typography>
+      </Box>
+      {button}
+    </Box>
   );
 }
 
@@ -145,62 +184,20 @@ export function NoCardUrlNotice({ a2aSettingsTo }: { a2aSettingsTo: string }) {
 }
 
 /**
- * A banner above the page's content when the agent's card URL was removed
+ * The banner above the page's content when the agent's card URL was removed
  * after it was published: its listings stay on their portals as they are, and
  * can be unpublished or deprecated, not updated, until a card URL is
- * registered again. Tinted, with the text in the page's colours and the fix
- * as a button inside it.
+ * registered again.
  */
 export function CardUrlRemovedHint({ a2aSettingsTo }: { a2aSettingsTo: string }) {
   return (
-    <Box
-      role="status"
-      sx={(theme) => ({
-        display: "flex",
-        alignItems: "center",
-        flexWrap: { xs: "wrap", sm: "nowrap" },
-        gap: 2,
-        px: 2.5,
-        py: 1.75,
-        borderRadius: 2,
-        border: 1,
-        borderColor: alpha(theme.palette.warning.main, 0.35),
-        bgcolor: alpha(theme.palette.warning.main, 0.08),
-      })}
+    <PublishNote
+      severity="warning"
+      title="The agent's card URL was removed"
+      action={{ label: "Go to A2A settings", to: a2aSettingsTo }}
     >
-      <Box
-        sx={(theme) => ({
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: 36,
-          height: 36,
-          flexShrink: 0,
-          borderRadius: 1.5,
-          color: "warning.main",
-          bgcolor: alpha(theme.palette.warning.main, 0.15),
-        })}
-      >
-        <AlertTriangle size={18} />
-      </Box>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-          The agent&apos;s card URL was removed
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Published listings stay as they are and can only be unpublished or deprecated until a
-          card URL is registered again.
-        </Typography>
-      </Box>
-      <Button
-        variant="outlined"
-        size="small"
-        component={Link}
-        to={a2aSettingsTo}
-        sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
-      >
-        Go to A2A settings
-      </Button>
-    </Box>
+      Published listings stay as they are and can only be unpublished or deprecated until a card
+      URL is registered again.
+    </PublishNote>
   );
 }

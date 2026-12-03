@@ -18,7 +18,6 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
-  Alert,
   Button,
   Skeleton,
   Stack,
@@ -83,6 +82,7 @@ import {
   type VersionView,
 } from "./listing";
 import { ListingDetailsTab, type ListingDetailsErrors } from "./subComponents/ListingDetailsTab";
+import { PublishNote } from "../PublishNotes";
 import { ListingLandingPageTab } from "./subComponents/ListingLandingPageTab";
 import { ListingToolsTab } from "./subComponents/ListingToolsTab";
 import { ListingPlansTab } from "./subComponents/ListingPlansTab";
@@ -620,9 +620,9 @@ export function MCPProxyListingPage() {
     >
       <Stack spacing={3}>
         {!portalActive && (
-          <Alert severity="warning">
-            This API Portal is {portal.status}. Publishing to it is possible once it is active.
-          </Alert>
+          <PublishNote severity="warning" title={`This API Portal is ${portal.status}`}>
+            Publishing to it is possible once it is active.
+          </PublishNote>
         )}
         <Stack spacing={3}>
           <Stack

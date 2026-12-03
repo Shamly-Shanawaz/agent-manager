@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Alert, Button, Skeleton, Stack, Tab, Tabs } from "@wso2/oxygen-ui";
+import { Button, Skeleton, Stack, Tab, Tabs } from "@wso2/oxygen-ui";
 import { ExternalLink, SearchX } from "@wso2/oxygen-ui-icons-react";
 import { generatePath, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -88,7 +88,7 @@ import {
 } from "../MCPProxyListingPage/subComponents/ListingVersion";
 import { AgentCardTab, type AgentCardSource } from "./AgentCardTab";
 import { agentLandingPageFromDetails, cardEndpoint, draftFromAgentCard } from "./agentListing";
-import { AgentCardNote, CardUrlRemovedHint, NoCardUrlNotice } from "../PublishNotes";
+import { AgentCardNote, CardUrlRemovedHint, NoCardUrlNotice, PublishNote } from "../PublishNotes";
 
 type TabId = "details" | "card" | "plans" | "landing";
 
@@ -640,9 +640,9 @@ export function AgentListingPage() {
           )
         )}
         {!portalActive && (
-          <Alert severity="warning">
-            This API Portal is {portal.status}. Publishing to it is possible once it is active.
-          </Alert>
+          <PublishNote severity="warning" title={`This API Portal is ${portal.status}`}>
+            Publishing to it is possible once it is active.
+          </PublishNote>
         )}
         <Stack spacing={3}>
           <Stack
