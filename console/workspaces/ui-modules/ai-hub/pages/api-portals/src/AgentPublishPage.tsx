@@ -18,7 +18,7 @@
 
 import React from "react";
 import { generatePath, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Button, Skeleton, Stack } from "@wso2/oxygen-ui";
+import { Skeleton, Stack } from "@wso2/oxygen-ui";
 import { ServerCrash, Store } from "@wso2/oxygen-ui-icons-react";
 import { useFeatureAccess } from "@agent-management-platform/feature-management";
 import { getErrorMessage } from "@agent-management-platform/shared-component";
@@ -87,11 +87,6 @@ function AgentPublishContent() {
     });
 
   const a2aSettingsTo = buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId);
-  const reloadAction = (
-    <Button variant="outlined" onClick={() => window.location.reload()}>
-      Reload page
-    </Button>
-  );
 
   // No card URL registered (the query answered null).
   const noCardUrl = cardQuery.isSuccess && !cardSource;
@@ -110,8 +105,7 @@ function AgentPublishContent() {
         icon: ServerCrash,
         tone: "error",
         title: "Could not load the agent",
-        description: getErrorMessage(agentQuery.error),
-        actions: reloadAction,
+        description: `${getErrorMessage(agentQuery.error)} Wait a few minutes and try again.`,
       }
     : !external
       ? {
@@ -131,9 +125,8 @@ function AgentPublishContent() {
       <PublishNote
         severity="error"
         title="Could not load the agent's Agent Card"
-        action={{ label: "Reload page", onClick: () => window.location.reload() }}
       >
-        Its Agent Card failed to load.
+        Its Agent Card failed to load. Wait a few minutes and try again.
       </PublishNote>
     ) : noCardUrl ? (
       // Card URL removed after publishing: a banner above the portals.

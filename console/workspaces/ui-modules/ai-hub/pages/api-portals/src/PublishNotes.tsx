@@ -148,15 +148,14 @@ export function AgentCardNote({
           ? "The Agent Card couldn't be fetched"
           : "The Agent Card hasn't been fetched yet"
       }
-      action={
-        failed
-          ? { label: "Go to A2A settings", to: a2aSettingsTo }
-          : { label: "Reload page", onClick: () => window.location.reload() }
-      }
+      // Pending: the fetch runs on its own; there is nothing to click.
+      action={failed ? { label: "Go to A2A settings", to: a2aSettingsTo } : undefined}
     >
-      {failed && cardState.lastError
-        ? `${cardState.lastError}. Check the card URL under Configure → A2A.`
-        : "A listing carries the agent's Agent Card. Try again once it has been fetched."}
+      {failed
+        ? cardState.lastError
+          ? `${cardState.lastError}. Check the card URL under Configure → A2A.`
+          : "Check the card URL under Configure → A2A."
+        : "A listing carries the agent's Agent Card. Wait a few minutes and try again."}
     </PublishNote>
   );
 }

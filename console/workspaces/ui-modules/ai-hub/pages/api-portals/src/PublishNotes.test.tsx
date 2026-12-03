@@ -38,7 +38,7 @@ describe("AgentCardNote", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/404 Not Found/)).toBeInTheDocument();
   });
-  it("offers a reload while the card is pending", () => {
+  it("asks to wait while the card is pending, with no button", () => {
     inRouter(
       <AgentCardNote
         cardState={{ status: "pending" }}
@@ -46,9 +46,8 @@ describe("AgentCardNote", () => {
         a2aSettingsTo="/a2a"
       />,
     );
-    expect(
-      screen.getByRole("button", { name: "Reload page" }),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Wait a few minutes and try again/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
   it("says nothing once the card is there, or before the query answers", () => {
     const { container } = inRouter(
