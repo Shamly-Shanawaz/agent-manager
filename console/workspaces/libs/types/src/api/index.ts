@@ -22,6 +22,7 @@ export * from './agent-model-configs';
 export * from './agent-mcp-configs';
 export * from './agent-api-keys';
 export * from './agent-card';
+export * from './agent-subscription-plans';
 export * from './a2a-proxy';
 export * from './catalog';
 export * from './agents';

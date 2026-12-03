@@ -477,6 +477,11 @@ export const generatedRouteMap =  {
                       "wildPath": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/publish/*",
                       "children": {}
                     },
+                    "plans": {
+                      "path": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/plans",
+                      "wildPath": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/plans/*",
+                      "children": {}
+                    },
                     "observability": {
                       "path": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/observability",
                       "wildPath": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/observability/*",

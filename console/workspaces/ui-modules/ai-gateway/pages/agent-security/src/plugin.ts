@@ -19,7 +19,7 @@
 // Plugin manifest. The shell imports this module eagerly, so it must not import
 // the page components: they are reached only through the dynamic import() in
 // `load`, which keeps them in their own chunk.
-import { ShieldCheck } from "@wso2/oxygen-ui-icons-react";
+import { Layers, ShieldCheck } from "@wso2/oxygen-ui-icons-react";
 import {
   absoluteRouteMap,
   PLUGIN_API_VERSION,
@@ -27,6 +27,8 @@ import {
   type PluginManifest,
 } from "@agent-management-platform/types";
 import { useRouteAgent } from "@agent-management-platform/api-client";
+import { useIsUIModuleInstalled } from "@agent-management-platform/views";
+import { useFeatureAccess } from "@agent-management-platform/feature-management";
 
 // Absolute paths, used for both the route and the link.
 const agentRoutes =
@@ -46,6 +48,19 @@ function useCredentialsActivation(): PluginActivationState {
     agent.provisioning?.type === "external" ||
     agent.agentType?.type === "agent-api"
   );
+}
+
+/**
+ * The Plans tab shows for agents the gateway serves to callers (external ones, through their A2A
+ * proxy), while the AI Hub, which owns plans, is installed, to users who can read plans.
+ */
+function usePlansActivation(): PluginActivationState {
+  const aiHub = useIsUIModuleInstalled("ai-hub") === true;
+  const canReadPlans = useFeatureAccess("subscription_plan_read");
+  const { data: agent, isLoading } = useRouteAgent();
+  if (!aiHub || !canReadPlans) return false;
+  if (isLoading) return undefined;
+  return agent?.provisioning?.type === "external";
 }
 
 export const agentSecurityPlugin: PluginManifest = {
@@ -71,6 +86,24 @@ export const agentSecurityPlugin: PluginManifest = {
       icon: ShieldCheck,
       route: agentRoutes.environment.children.security,
       useActivation: useCredentialsActivation,
+    },
+    {
+      type: "route",
+      id: "plans-page",
+      level: "agent",
+      path: agentRoutes.environment.children.plans.path,
+      load: () => import("./AgentPlansPage").then((m) => ({ default: m.AgentPlansPage })),
+    },
+    {
+      type: "agent-tab",
+      id: "plans-nav",
+      // After Credentials (10), before the AI Hub's Publish (20).
+      group: "security",
+      order: 15,
+      label: "Plans",
+      icon: Layers,
+      route: agentRoutes.environment.children.plans,
+      useActivation: usePlansActivation,
     },
   ],
 };

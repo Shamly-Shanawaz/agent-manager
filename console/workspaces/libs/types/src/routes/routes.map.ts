@@ -499,6 +499,12 @@ export const rootRouteMap: AppRoute = {
                                             index: true,
                                             children: {},
                                         },
+                                        // The plans the agent offers (AI Gateway, with the AI Hub).
+                                        plans: {
+                                            path: "plans",
+                                            index: true,
+                                            children: {},
+                                        },
                                         observability: {
                                             path: 'observability',
                                             index: true,
