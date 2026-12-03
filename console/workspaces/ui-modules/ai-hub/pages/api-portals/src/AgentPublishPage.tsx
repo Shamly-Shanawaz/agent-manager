@@ -136,7 +136,7 @@ function AgentPublishContent() {
         Its Agent Card failed to load.
       </PublishNote>
     ) : noCardUrl ? (
-      // Card URL removed after publishing: one quiet line, not a banner.
+      // Card URL removed after publishing: a banner above the portals.
       <CardUrlRemovedHint a2aSettingsTo={a2aSettingsTo} />
     ) : !card ? (
       <AgentCardNote

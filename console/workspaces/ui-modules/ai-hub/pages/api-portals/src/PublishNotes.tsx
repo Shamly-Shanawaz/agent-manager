@@ -18,7 +18,7 @@
 
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Alert, AlertTitle, Box, Button, Link as MuiLink, Stack, Typography } from "@wso2/oxygen-ui";
+import { Alert, AlertTitle, alpha, Box, Button, Typography } from "@wso2/oxygen-ui";
 import { AlertTriangle, FileQuestion } from "@wso2/oxygen-ui-icons-react";
 import { StateNotice } from "@agent-management-platform/views";
 
@@ -145,26 +145,62 @@ export function NoCardUrlNotice({ a2aSettingsTo }: { a2aSettingsTo: string }) {
 }
 
 /**
- * One quiet line (no box) above the page's content when the agent's card URL
- * was removed after it was published: its listings stay on their portals as
- * they are, and can be unpublished or deprecated, not updated, until a card
- * URL is registered again.
+ * A banner above the page's content when the agent's card URL was removed
+ * after it was published: its listings stay on their portals as they are, and
+ * can be unpublished or deprecated, not updated, until a card URL is
+ * registered again. Tinted, with the text in the page's colours and the fix
+ * as a button inside it.
  */
 export function CardUrlRemovedHint({ a2aSettingsTo }: { a2aSettingsTo: string }) {
   return (
-    <Stack direction="row" spacing={1.25} alignItems="flex-start">
-      <Box sx={{ color: "warning.main", display: "flex", pt: 0.25, flexShrink: 0 }}>
+    <Box
+      role="status"
+      sx={(theme) => ({
+        display: "flex",
+        alignItems: "center",
+        flexWrap: { xs: "wrap", sm: "nowrap" },
+        gap: 2,
+        px: 2.5,
+        py: 1.75,
+        borderRadius: 2,
+        border: 1,
+        borderColor: alpha(theme.palette.warning.main, 0.35),
+        bgcolor: alpha(theme.palette.warning.main, 0.08),
+      })}
+    >
+      <Box
+        sx={(theme) => ({
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: 36,
+          height: 36,
+          flexShrink: 0,
+          borderRadius: 1.5,
+          color: "warning.main",
+          bgcolor: alpha(theme.palette.warning.main, 0.15),
+        })}
+      >
         <AlertTriangle size={18} />
       </Box>
-      <Typography variant="body2" color="text.secondary">
-        <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
-          Card URL removed
-        </Box>
-        {" · "}Published listings stay as they are and can only be unpublished or deprecated.{" "}
-        <MuiLink component={Link} to={a2aSettingsTo} underline="hover" sx={{ whiteSpace: "nowrap" }}>
-          A2A settings →
-        </MuiLink>
-      </Typography>
-    </Stack>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+          The agent&apos;s card URL was removed
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          Published listings stay as they are and can only be unpublished or deprecated until a
+          card URL is registered again.
+        </Typography>
+      </Box>
+      <Button
+        variant="outlined"
+        size="small"
+        component={Link}
+        to={a2aSettingsTo}
+        sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
+      >
+        Go to A2A settings
+      </Button>
+    </Box>
   );
 }
