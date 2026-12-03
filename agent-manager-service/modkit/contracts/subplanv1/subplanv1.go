@@ -25,6 +25,7 @@ package subplanv1
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -74,12 +75,12 @@ type Source interface {
 	ListPlans(ctx context.Context, orgID string) ([]Plan, error)
 	// GetPlan reads one plan by its ID. found is false when the organization has no such plan.
 	GetPlan(ctx context.Context, orgID, planID string) (plan Plan, found bool, err error)
-	// CountOffersWith hands the provider a count of what offers a plan (the MCP proxies of a gateway), which
+	// CountOffersWith hands the provider a count of what offers a plan (the MCP proxies and agents), which
 	// the provider reports as the plan's usage. The consumer calls it on every activation; nil stops counting.
 	CountOffersWith(count OfferCounter)
 
 	// ListSubscriptions lists the subscriptions to one artifact (an MCP proxy: kind ArtifactKindMCP and its
-	// handle), with their tokens, for gateways to pull.
+	// handle; an agent: kind ArtifactKindAgent and its AgentHandle), with their tokens, for gateways to pull.
 	ListSubscriptions(ctx context.Context, orgID, artifactKind, artifactHandle string) ([]Subscription, error)
 	// SubscribedPlanIDs lists the IDs of the plans that a subscription to one of these artifacts (all of
 	// artifactKind) is on, subscriptions of every status included, without reading any subscription key.
@@ -91,8 +92,29 @@ type Source interface {
 	SubscriptionChangeEvent() string
 }
 
-// ArtifactKindMCP is the kind of an MCP proxy in a subscription, as developer portals and gateways name it.
-const ArtifactKindMCP = "Mcp"
+// Artifact kinds in a subscription, as developer portals and gateways name them.
+const (
+	// ArtifactKindMCP is an MCP proxy; its artifact handle is the proxy's handle.
+	ArtifactKindMCP = "Mcp"
+	// ArtifactKindAgent is an A2A agent; its artifact handle is AgentHandle(project, agent).
+	ArtifactKindAgent = "Agent"
+)
+
+// AgentHandle names an agent in a subscription: its project's name and its own, joined by "/". An agent's
+// name is unique only in its project, and neither name can hold a "/".
+func AgentHandle(projectName, agentName string) string {
+	return projectName + "/" + agentName
+}
+
+// SplitAgentHandle reads the project and agent names back from an AgentHandle. ok is false when handle is
+// not one.
+func SplitAgentHandle(handle string) (projectName, agentName string, ok bool) {
+	projectName, agentName, ok = strings.Cut(handle, "/")
+	if !ok || projectName == "" || agentName == "" || strings.Contains(agentName, "/") {
+		return "", "", false
+	}
+	return projectName, agentName, true
+}
 
 // Subscription statuses.
 const (
@@ -104,8 +126,8 @@ const (
 // subscriber sends (the Subscription-Key header); gateways keep only its hash.
 type Subscription struct {
 	ID             string
-	ArtifactKind   string // ArtifactKindMCP
-	ArtifactHandle string // the MCP proxy's handle
+	ArtifactKind   string // ArtifactKindMCP or ArtifactKindAgent
+	ArtifactHandle string // the MCP proxy's handle, or the agent's AgentHandle
 	PlanID         string // the plan's ID, as gateways know it
 	PlanHandle     string
 	SubscriberID   string

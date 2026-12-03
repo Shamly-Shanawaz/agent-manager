@@ -59,6 +59,9 @@ type Agent struct {
 	Card json.RawMessage
 	// CardHash changes whenever the card does.
 	CardHash string
+	// SubscriptionPlans are the handles of the subscription plans the agent offers
+	// (its Plans tab). Empty: it offers none.
+	SubscriptionPlans []string
 }
 
 // Catalog describes agents.
