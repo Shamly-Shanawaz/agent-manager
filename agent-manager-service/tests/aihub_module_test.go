@@ -40,9 +40,11 @@ import (
 	"github.com/wso2/agent-manager/agent-manager-service/config"
 	"github.com/wso2/agent-manager/agent-manager-service/coreext"
 	"github.com/wso2/agent-manager/agent-manager-service/db"
+	"github.com/wso2/agent-manager/agent-manager-service/db/dbtest"
 	"github.com/wso2/agent-manager/agent-manager-service/internal/modhost"
 	"github.com/wso2/agent-manager/agent-manager-service/middleware/jwtassertion"
 	"github.com/wso2/agent-manager/agent-manager-service/modkit"
+	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/agentcatalogv1"
 	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/subplanv1"
 	"github.com/wso2/agent-manager/agent-manager-service/modules/aigateway/gwsvc"
 	"github.com/wso2/agent-manager/agent-manager-service/modules/aihub"
@@ -70,6 +72,52 @@ type planGateways struct {
 	subs []subplanv1.SubscriptionChange
 	// offers is how many MCP proxies offer each plan handle, as the stand-in gateway reports it.
 	offers map[string]int
+	// agentPlans are the plans each agent offers, by "<project>/<agent>", as the stand-in agent catalog
+	// (agent.catalog/v1) reports them.
+	agentPlans map[string][]string
+}
+
+// standInAgents is the stand-in gateway's agent catalog: an agent it has plans for is known, with those plans,
+// and its card not fetched yet (which still names the agent and its plans).
+type standInAgents struct{ gateways *planGateways }
+
+func (a standInAgents) Describe(_ context.Context, _, project, name string) (*agentcatalogv1.Agent, error) {
+	a.gateways.mu.Lock()
+	defer a.gateways.mu.Unlock()
+	plans, ok := a.gateways.agentPlans[project+"/"+name]
+	if !ok {
+		return nil, agentcatalogv1.ErrNotFound
+	}
+	return &agentcatalogv1.Agent{ProjectName: project, Name: name, SubscriptionPlans: plans}, agentcatalogv1.ErrCardNotReady
+}
+
+// agentCatalogModule stands in for the AI Gateway's agent catalog (agent.catalog/v1), apart from the stand-in
+// gateway: the AI Hub uses the catalog, so its provider activates before the AI Hub, and the stand-in gateway
+// must activate after it to subscribe to its event.
+type agentCatalogModule struct{ gateways *planGateways }
+
+const agentCatalogModuleName = "agentcat"
+
+func (agentCatalogModule) Manifest() modkit.Manifest {
+	return modkit.Manifest{
+		Name: agentCatalogModuleName, Version: "0.1.0", CoreAPI: modkit.CoreAPIVersion,
+		Provides: []string{agentcatalogv1.ID},
+	}
+}
+func (agentCatalogModule) Migrations() fs.FS { return nil }
+func (agentCatalogModule) UI() fs.FS         { return nil }
+func (m agentCatalogModule) Activate(_ context.Context, rt modkit.Runtime) error {
+	rt.Provide(agentcatalogv1.ID, agentcatalogv1.Catalog(standInAgents{gateways: m.gateways}))
+	return nil
+}
+
+func (g *planGateways) offerOnAgent(agent string, plans ...string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.agentPlans == nil {
+		g.agentPlans = map[string][]string{}
+	}
+	g.agentPlans[agent] = plans
 }
 
 // offering is the stand-in gateway's count of the MCP proxies offering a plan (subplanv1.OfferCounter).
@@ -204,7 +252,7 @@ func newPlansWorld(t *testing.T) plansWorld {
 	database := db.DB(context.Background())
 	gateways := &planGateways{}
 	host := modhost.NewWith(database, config.GetConfig().Database.Driver, slog.New(slog.DiscardHandler),
-		[]modkit.Module{aihub.Module(), planGatewayModule{gateways: gateways}})
+		[]modkit.Module{aihub.Module(), planGatewayModule{gateways: gateways}, agentCatalogModule{gateways: gateways}})
 	host.PollInterval = 50 * time.Millisecond
 	_, err := host.Migrate(ctx)
 	require.NoError(t, err)
@@ -1259,5 +1307,119 @@ func TestPlanOfferedByMCPProxies(t *testing.T) {
 		code, body = w.call(t, w.full, http.MethodPut, plansPath+"/"+handle, planDoc(handle, map[string]any{"displayName": "Again"}))
 		assert.Equal(t, http.StatusConflict, code, string(body))
 		w.gateways.setOffers(handle, 0)
+	})
+}
+
+// TestAgentSubscriptionsFromThePortal copies in a subscription to an agent: the portal names the agent by its
+// listing's handle (<project>-<agent>), which is found through the agent's live listing and stored under the
+// agent's handle as the AI Gateway names it (<project>/<agent>). A plan the agent doesn't offer, or a reference
+// no agent is listed under, is refused (409, with a code).
+func TestAgentSubscriptionsFromThePortal(t *testing.T) {
+	w := newPlansWorld(t)
+	ctx := context.Background()
+	deactivatePlans(ctx, t, w)
+	installPlans(ctx, t, w)
+	usePortalSecret(t, w)
+	// An earlier test may have left the stand-in gateway on, in a host that is gone.
+	_ = w.host.Disable(ctx, planGatewayModuleName)
+	eventually(t, "the stand-in gateway to go", func() bool { _, ok := coreext.Capability(planGatewayReady); return !ok })
+	for _, name := range []string{agentCatalogModuleName, planGatewayModuleName} {
+		if _, err := w.host.Install(ctx, name, false); err != nil {
+			require.NoError(t, w.host.Enable(ctx, name))
+		}
+	}
+	t.Cleanup(func() { _ = w.host.Disable(context.Background(), agentCatalogModuleName) })
+	eventually(t, "the stand-in gateway", func() bool { _, ok := coreext.Capability(planGatewayReady); return ok })
+	eventually(t, "the stand-in agent catalog", func() bool { _, ok := coreext.Capability(agentcatalogv1.ID); return ok })
+
+	suffix := uuid.NewString()[:6]
+	project, agentName := "travel-"+suffix, "planner"
+	agentID := dbtest.EnsureAgent(t, db.DB(ctx), w.org, project, agentName)
+	agentHandle := subplanv1.AgentHandle(project, agentName)
+	listingRef := project + "-" + agentName
+	gold, silver := "agent-gold-"+suffix, "agent-silver-"+suffix
+	for _, id := range []string{gold, silver} {
+		code, body := w.call(t, w.full, http.MethodPost, plansPath, planDoc(id, map[string]any{"displayName": id}))
+		require.Equal(t, http.StatusCreated, code, string(body))
+	}
+	w.gateways.offerOnAgent(agentHandle, gold)
+
+	// The agent's live listing on a portal, as publishing leaves it.
+	now := time.Now().UTC()
+	portalID := uuid.NewString()
+	require.NoError(t, db.DB(ctx).Exec(`INSERT INTO mod_ai_hub_portals (id, org_id, handle, display_name, url,
+		org_handle, status, created_at, updated_at) VALUES (?, ?, ?, 'Partners', 'https://portal.example', 'default',
+		'active', ?, ?)`, portalID, w.org, "partners-"+suffix, now, now).Error)
+	require.NoError(t, db.DB(ctx).Exec(`INSERT INTO mod_ai_hub_publications (id, org_id, portal_id, item_id, kind,
+		is_draft, status, portal_ref, display_name, version, endpoint_url, agent_visibility, created_at, updated_at)
+		VALUES (?, ?, ?, ?, 'agent', 0, 'PUBLISHED', ?, 'Planner', 'v1.0', 'https://gw.example/planner', 'VISIBLE', ?, ?)`,
+		uuid.NewString(), w.org, portalID, agentID.String(), listingRef, now, now).Error)
+
+	deliver := func(eventType, sourceID, ref, plan, token string, at time.Time) (int, string) {
+		data := map[string]any{
+			"subscription_id": sourceID, "subscriber_id": "carol",
+			"api": map[string]any{"ref_id": ref, "type": "Agent", "name": "Planner", "version": "v1.0"},
+		}
+		if plan != "" {
+			data["subscription_plan"] = map[string]any{"ref_id": plan}
+		}
+		return send(t, w.internal, subscriptionDelivery(t, w.org, eventType, data, token, at))
+	}
+	list := func(t *testing.T) []subplanv1.Subscription {
+		t.Helper()
+		source, ok := coreext.Lookup[subplanv1.Source](subplanv1.ID)
+		require.True(t, ok)
+		subs, err := source.ListSubscriptions(ctx, w.org, subplanv1.ArtifactKindAgent, agentHandle)
+		require.NoError(t, err)
+		return subs
+	}
+	refusedWith := func(t *testing.T, code int, body, want string) {
+		t.Helper()
+		assert.Equal(t, http.StatusConflict, code, body)
+		assert.Equal(t, want, decodeAs[errBody](t, []byte(body)).Code)
+	}
+
+	t.Run("a subscription on a plan the agent offers is stored under the agent's handle and published", func(t *testing.T) {
+		code, body := deliver("subscription.created", "portal-agent-sub-1", listingRef, gold, "agent-key-1", now)
+		require.Equal(t, http.StatusOK, code, body)
+		subs := list(t)
+		require.Len(t, subs, 1)
+		assert.Equal(t, agentHandle, subs[0].ArtifactHandle)
+		assert.Equal(t, subplanv1.ArtifactKindAgent, subs[0].ArtifactKind)
+		assert.Equal(t, gold, subs[0].PlanHandle)
+		assert.Equal(t, "agent-key-1", subs[0].Token)
+		id := subs[0].ID
+		eventually(t, "the created change", func() bool { _, ok := w.gateways.subscriptionChange(id, subplanv1.Created); return ok })
+		ch, _ := w.gateways.subscriptionChange(id, subplanv1.Created)
+		assert.Equal(t, subplanv1.ArtifactKindAgent, ch.ArtifactKind)
+		assert.Equal(t, agentHandle, ch.ArtifactHandle, "the gateway finds the agent's deployments by this")
+	})
+
+	t.Run("a plan the agent doesn't offer is refused, on creation and on a plan change", func(t *testing.T) {
+		code, body := deliver("subscription.created", "portal-agent-sub-2", listingRef, silver, "agent-key-2", now)
+		refusedWith(t, code, body, "SUBSCRIPTION_PLAN_NOT_OFFERED")
+		code, body = deliver("subscription.plan_changed", "portal-agent-sub-1", listingRef, silver, "", now.Add(time.Second))
+		refusedWith(t, code, body, "SUBSCRIPTION_PLAN_NOT_OFFERED")
+		subs := list(t)
+		require.Len(t, subs, 1, "nothing is stored")
+		assert.Equal(t, gold, subs[0].PlanHandle, "the subscription keeps its plan")
+
+		w.gateways.offerOnAgent(agentHandle, gold, silver)
+		code, body = deliver("subscription.plan_changed", "portal-agent-sub-1", listingRef, silver, "", now.Add(2*time.Second))
+		require.Equal(t, http.StatusOK, code, "once the agent offers it, the change applies: "+body)
+		assert.Equal(t, silver, list(t)[0].PlanHandle)
+	})
+
+	t.Run("a reference no agent is listed under is refused", func(t *testing.T) {
+		code, body := deliver("subscription.created", "portal-agent-sub-3", "nobody-"+suffix, gold, "agent-key-3", now)
+		refusedWith(t, code, body, "SUBSCRIPTION_ARTIFACT_UNKNOWN")
+	})
+
+	t.Run("a deletion needs no listing: it is found by the portal's id", func(t *testing.T) {
+		require.NoError(t, db.DB(ctx).Exec(`DELETE FROM mod_ai_hub_publications WHERE org_id = ? AND portal_ref = ?`,
+			w.org, listingRef).Error)
+		code, body := deliver("subscription.deleted", "portal-agent-sub-1", listingRef, "", "", now.Add(3*time.Second))
+		require.Equal(t, http.StatusOK, code, body)
+		assert.Empty(t, list(t))
 	})
 }

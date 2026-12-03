@@ -238,6 +238,9 @@ func (module) Activate(_ context.Context, rt modkit.Runtime) error {
 	// organizations' webhook secrets.
 	rt.HandleWebhook(http.MethodPost, webhookPath, (&webhookReceiver{
 		cfg: cfg, plans: plans, subscriptions: subs, secrets: secrets, core: rt.Core(),
+		agents: webhookAgents{db: rt.DB, core: rt.Core(), catalog: func() (agentcatalogv1.Catalog, bool) {
+			return modkit.Lookup[agentcatalogv1.Catalog](rt, agentcatalogv1.ID)
+		}},
 		log: log.With("component", "plan-webhook"), now: time.Now,
 	}).ServeHTTP, modkit.Audit(ActionPortalSync))
 	// The organization's webhook secrets, one per developer portal that sends it deliveries, under /m/ai-hub.

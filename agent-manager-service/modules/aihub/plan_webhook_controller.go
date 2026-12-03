@@ -392,8 +392,10 @@ type webhookReceiver struct {
 	// secrets are the organizations' webhook secrets: the only secrets a delivery may be signed with.
 	secrets webhookSecrets
 	core    modkit.CoreAPI
-	log     *slog.Logger
-	now     func() time.Time
+	// agents finds the agent a subscription event names, and the plans it offers.
+	agents webhookAgents
+	log    *slog.Logger
+	now    func() time.Time
 }
 
 // webhookCaller is how the audit record names the sender: no user signs in, the signature authenticates it.
@@ -440,11 +442,14 @@ func (r *webhookReceiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 const (
 	codePlanDeprecated     = "SUBSCRIPTION_PLAN_DEPRECATED"
 	codePlanOriginConflict = "SUBSCRIPTION_PLAN_ORIGIN_CONFLICT"
+	codePlanNotOffered     = "SUBSCRIPTION_PLAN_NOT_OFFERED"
+	codeArtifactUnknown    = "SUBSCRIPTION_ARTIFACT_UNKNOWN"
 )
 
 // refusal answers a signed delivery that asks for what the plans here don't allow: subscribing to a deprecated
-// plan, or creating a plan with the handle of one made elsewhere. The sender is authenticated by then, so it is
-// told why, and a 409 is not retried. Nil for any other error.
+// plan, a plan an agent doesn't offer, or an agent that isn't listed here, or creating a plan with the handle of
+// one made elsewhere. The sender is authenticated by then, so it is told why, and a 409 is not retried. Nil for
+// any other error.
 func refusal(err error) *errorResponse {
 	switch {
 	case errors.Is(err, errPlanDeprecated):
@@ -456,6 +461,16 @@ func refusal(err error) *errorResponse {
 		return &errorResponse{
 			Status: "error", Code: codePlanOriginConflict,
 			Message: "A subscription plan with this handle was made elsewhere; create the plan with another handle.",
+		}
+	case errors.Is(err, errPlanNotOffered):
+		return &errorResponse{
+			Status: "error", Code: codePlanNotOffered,
+			Message: "The agent doesn't offer this subscription plan.",
+		}
+	case errors.Is(err, errSubscriptionAgentUnknown):
+		return &errorResponse{
+			Status: "error", Code: codeArtifactUnknown,
+			Message: "No agent of the organization is listed under this reference.",
 		}
 	default:
 		return nil
@@ -603,6 +618,9 @@ func (r *webhookReceiver) dispatch(ctx context.Context, orgID, secret string, en
 	case EventSubscriptionCreated, EventSubscriptionUpdated, EventSubscriptionPlanChanged,
 		EventSubscriptionTokenRegenerated, EventSubscriptionDeleted:
 		ch, err := r.subscriptionChange(env, secret)
+		if err == nil {
+			ch, err = r.agentSubscription(ctx, orgID, ch)
+		}
 		if err != nil {
 			return err
 		}
@@ -649,8 +667,9 @@ type subscriptionEventData struct {
 }
 
 // subscriptionChange reads a subscription event: its artifact must be an MCP server (api.type Mcp, api.ref_id
-// its handle here), its plan a plan handle (subscription_plan.ref_id), and a token, when present, sealed with
-// secret, the secret that signed the delivery.
+// its handle here) or an agent (api.type Agent, api.ref_id its listing's handle, resolved by agentSubscription),
+// its plan a plan handle (subscription_plan.ref_id), and a token, when present, sealed with secret, the secret
+// that signed the delivery.
 func (r *webhookReceiver) subscriptionChange(env *envelope, secret string) (subscriptionChange, error) {
 	if len(env.Data) == 0 {
 		return subscriptionChange{}, fmt.Errorf("%w: data is required for event %s", errInvalidEnvelope, env.EventType)
@@ -674,8 +693,9 @@ func (r *webhookReceiver) subscriptionChange(env *envelope, secret string) (subs
 		return ch, fmt.Errorf("%w: data.subscription_id is required", errInvalidEnvelope)
 	case ch.Event == "deleted":
 		return ch, nil
-	case ch.ArtifactKind != subplanv1.ArtifactKindMCP:
-		return ch, fmt.Errorf("%w: only MCP servers take subscriptions here, not %q", errUnsupportedEvent, ch.ArtifactKind)
+	case ch.ArtifactKind != subplanv1.ArtifactKindMCP && ch.ArtifactKind != subplanv1.ArtifactKindAgent:
+		return ch, fmt.Errorf("%w: only MCP servers and agents take subscriptions here, not %q", errUnsupportedEvent,
+			ch.ArtifactKind)
 	case ch.ArtifactHandle == "":
 		return ch, fmt.Errorf("%w: data.api.ref_id is required", errInvalidEnvelope)
 	case ch.PlanHandle == "" && (ch.Event == "created" || ch.Event == "plan_changed"):
@@ -710,7 +730,8 @@ func isClientFault(err error) bool {
 		errors.Is(err, errTimestampOutOfTolerance) || errors.Is(err, errInvalidEnvelope) ||
 		errors.Is(err, errUnsupportedEvent) || errors.Is(err, errOrganizationNotFound) ||
 		errors.Is(err, errWebhookDisabled) || errors.Is(err, errSubscriptionPlanUnknown) || errors.As(err, &v) ||
-		errors.Is(err, errPlanDeprecated) || errors.Is(err, errPlanOriginConflict)
+		errors.Is(err, errPlanDeprecated) || errors.Is(err, errPlanOriginConflict) ||
+		errors.Is(err, errPlanNotOffered) || errors.Is(err, errSubscriptionAgentUnknown)
 }
 
 // reject answers a refused delivery: always 401, with nothing about why.

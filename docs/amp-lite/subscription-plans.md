@@ -34,7 +34,7 @@ spec:
         limits: [{count: 30, timeAmount: 1, timeUnit: MINUTE}]
 status:                      # observed by the server, ignored on input
   deprecated: false          # with deprecationTimestamp once deprecated
-  usage: {inUse: true, mcpProxies: 1, subscriptions: 3}   # GET of one plan only
+  usage: {inUse: true, mcpProxies: 1, agents: 0, subscriptions: 3}   # GET of one plan only
 ```
 
 - Bodies are JSON, or YAML with `Content-Type: application/yaml`. A response is YAML when the request's `Accept` names `application/yaml` first.
@@ -114,3 +114,26 @@ The console lists an MCP server's policies from the policy hub, keeping those ev
 | Plan created, changed or deprecated, here or in the developer portal | Nothing: plans are subscribed to in the developer portal, so a plan reaches the gateways with its subscriptions. A deprecated plan still does, for the subscriptions on it | |
 
 A gateway holds an MCP proxy as one deployed artifact per endpoint and environment, so a subscription is sent for each. Each copy has its own ID, derived from the subscription's, so a gateway holding two deployments of one proxy keeps both.
+
+## Agents
+
+An external A2A agent served through the gateway (an A2A proxy) offers plans too, the same way:
+
+- **Offer.** The agent's **Plans** tab, or `GET`/`PUT /m/ai-gateway/agents/{name}/subscription-plans?project=`, with the
+  same checks as an MCP server's list. One list for the agent, in every environment. A plan's `usage.agents` counts the
+  agents that offer it, apart from `mcpProxies`.
+- **Subscriptions.** The portal sends `subscription.*` with `api.type: Agent` and `api.ref_id` the agent's listing
+  handle (`<project>-<agent>`). The `ai-hub` finds the agent through its live listing and stores the subscription
+  under `<project>/<agent>`, the handle gateways and `subscription.plans/v1` name it by. It refuses with `409`:
+  `SUBSCRIPTION_PLAN_NOT_OFFERED` for a plan the agent doesn't offer (on `created` and `plan_changed`), and
+  `SUBSCRIPTION_ARTIFACT_UNKNOWN` for a reference no live agent listing has. A deletion is found by the portal's
+  subscription id alone.
+- **Gateways.** A subscription is sent once for each environment the agent is proxied in, after its plan, as for an MCP
+  server's deployments, and replayed when the agent's deployment goes live.
+- **Enforcement.** The platform attaches the policy, not the user: with the `ai-gateway` setting
+  `AGENT_SUBSCRIPTIONS_ENABLED`, an agent that offers a plan gets `subscription-validation`
+  (`AGENT_SUBSCRIPTION_POLICY_VERSION`, default `v1`) after its API key or OAuth check, so a call needs both the
+  agent's credential and a `Subscription-Key`. Off by default: a gateway that doesn't take subscriptions on agents
+  refuses every call once the policy is on. The agent's route doesn't list its plans (`spec.subscriptionPlans`), as an
+  MCP server's doesn't, so the gateway takes a subscription on any active plan; the `ai-hub` refuses one on a plan the
+  agent doesn't offer.
