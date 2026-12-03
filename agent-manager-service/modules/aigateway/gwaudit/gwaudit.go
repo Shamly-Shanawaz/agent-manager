@@ -64,6 +64,7 @@ var Actions = withDetails([]modkit.AuditAction{
 	{Name: "agents.remove-card-source", Class: "config", Severity: "notice", Description: "Remove card source (agents)"},
 	{Name: "agents.set-a2a-proxy", Class: "credential", Severity: "critical", Description: "Set a2a proxy (agents)"},
 	{Name: "agents.set-card-source", Class: "config", Severity: "info", Description: "Set card source (agents)"},
+	{Name: "agents.set-subscription-plans", Class: "config", Severity: "info", Description: "Set subscription plans (agents)"},
 	{Name: "agents.update-deploy-settings", Class: "config", Severity: "info", Description: "Update deploy settings (agents)"},
 	{Name: "api-keys.create", Class: "credential", Severity: "critical", Description: "Create (api keys)"},
 	{Name: "api-keys.issue-test", Class: "credential", Severity: "notice", Description: "Issue test (api keys)"},

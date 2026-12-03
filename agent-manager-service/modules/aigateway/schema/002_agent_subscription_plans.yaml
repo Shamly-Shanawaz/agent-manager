@@ -1,0 +1,17 @@
+module: ai-gateway
+# The subscription plans an agent offers (its Plans tab), as plan handles.
+# One row per agent, for the agent as a whole, not per environment: a
+# subscription is to the agent, and every gateway that serves it enforces the
+# same plans. No row offers none. Plans belong to the AI Hub module (subplanv1),
+# so they are named by handle, without foreign keys.
+tables:
+
+  - name: mod_ai_gateway_agent_subscription_plans
+    columns:
+      - {name: agent_id, type: id}
+      - {name: org_id, type: id}
+      - {name: plans, type: json}
+      - {name: created_at, type: time}
+      - {name: updated_at, type: time}
+    primary_key: [agent_id]
+    indexes: [[org_id]]

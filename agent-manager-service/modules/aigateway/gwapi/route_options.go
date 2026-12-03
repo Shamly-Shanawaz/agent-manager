@@ -103,6 +103,7 @@ var routeOptions = map[string][]modkit.RouteOption{
 	"PUT /agents/{agentName}/deploy-settings":                                {modkit.Audit("agents.update-deploy-settings"), modkit.Emits(gwaudit.AgentConfigurationSet)},
 	"PUT /agents/{agentName}/a2a-proxy":                                      {modkit.Audit("agents.set-a2a-proxy"), modkit.AuditFailClosed()},
 	"PUT /agents/{agentName}/agent-card/source":                              {modkit.Audit("agents.set-card-source")},
+	"PUT /agents/{agentName}/subscription-plans":                             {modkit.Audit("agents.set-subscription-plans")},
 	"PUT /agents/{agentName}/api-keys/{keyName}":                             {modkit.Audit("api-keys.rotate"), modkit.EmitsWithoutData(gwaudit.AgentAPIKeyRotated), modkit.AuditFailClosed()},
 	"PUT /agents/{agentName}/mcp-configs/{configId}":                         {modkit.Audit("agent-configs.update")},
 	"PUT /agents/{agentName}/mcp-configs/{configId}/api-keys/{keyName}":      {modkit.Audit("api-keys.rotate"), modkit.AuditFailClosed()},

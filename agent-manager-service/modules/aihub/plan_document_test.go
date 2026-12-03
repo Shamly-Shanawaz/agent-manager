@@ -43,13 +43,13 @@ func TestDocumentFor(t *testing.T) {
 	assert.Equal(t, planSpec{DisplayName: "Gold", Description: "For teams", Status: StatusActive, Conditions: []Condition{}}, doc.Spec)
 	assert.Equal(t, planStatus{CreatedBy: "alice", UpdateTimestamp: &p.UpdatedAt, Origin: OriginControlPlane}, doc.Status, "a current plan, and usage only in GET of one plan")
 
-	raw, err := json.Marshal(documentFor(p, &usage{MCPProxies: 1}))
+	raw, err := json.Marshal(documentFor(p, &usage{MCPProxies: 1, Agents: 2}))
 	require.NoError(t, err)
-	assert.Contains(t, string(raw), `"status":{"createdBy":"alice","updateTimestamp":"2026-11-25T11:00:00Z","origin":"ai-control-plane","deprecated":false,"usage":{"inUse":false,"mcpProxies":1,"subscriptions":0}}`,
-		"offering a plan doesn't put it in use")
+	assert.Contains(t, string(raw), `"status":{"createdBy":"alice","updateTimestamp":"2026-11-25T11:00:00Z","origin":"ai-control-plane","deprecated":false,"usage":{"inUse":false,"mcpProxies":1,"agents":2,"subscriptions":0}}`,
+		"offering a plan (on MCP proxies or agents) doesn't put it in use")
 	raw, err = json.Marshal(documentFor(p, &usage{Subscriptions: 2}))
 	require.NoError(t, err)
-	assert.Contains(t, string(raw), `"usage":{"inUse":true,"mcpProxies":0,"subscriptions":2}`, "subscriptions do")
+	assert.Contains(t, string(raw), `"usage":{"inUse":true,"mcpProxies":0,"agents":0,"subscriptions":2}`, "subscriptions do")
 
 	deprecatedAt := created.Add(2 * time.Hour)
 	p.DeprecatedAt = &deprecatedAt

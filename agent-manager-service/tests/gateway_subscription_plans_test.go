@@ -90,12 +90,35 @@ func TestGatewayTakesPlansFromTheAIHub(t *testing.T) {
 	}
 	suffix := uuid.NewString()[:8]
 	plan := "gw-plan-" + suffix
+	// An agent offers plans on its own route, for every environment.
+	project := "plans-" + suffix
+	dbtest.EnsureAgent(t, db.GetDB(), jwtassertion.MockOUID, project, "planner")
+	agentPlans := "/m/ai-gateway/agents/planner/subscription-plans?project=" + project
+	offered := func(t *testing.T, code int, body []byte) []string {
+		t.Helper()
+		require.Equal(t, http.StatusOK, code, string(body))
+		var got struct {
+			SubscriptionPlans []string `json:"subscriptionPlans"`
+		}
+		require.NoError(t, json.Unmarshal(body, &got))
+		return got.SubscriptionPlans
+	}
+	readOffered := func(t *testing.T) []string {
+		t.Helper()
+		code, body := call(http.MethodGet, agentPlans, nil)
+		return offered(t, code, body)
+	}
 
 	t.Run("without the AI Hub, an MCP proxy can't offer plans", func(t *testing.T) {
 		_ = host.Disable(ctx, aihub.Name) // fails only when it isn't active
 		code, body := call(http.MethodPost, proxies, proxy("no-hub-"+suffix, []string{plan}))
 		assert.Equal(t, http.StatusBadRequest, code, string(body))
 		assert.Contains(t, string(body), "AI Hub module is not installed")
+
+		code, body = call(http.MethodPut, agentPlans, map[string]any{"subscriptionPlans": []string{plan}})
+		assert.Equal(t, http.StatusBadRequest, code, string(body))
+		assert.Contains(t, string(body), "AI Hub module is not installed")
+		assert.Equal(t, []string{}, readOffered(t), "an agent offers none until set")
 	})
 
 	if _, err := host.Install(ctx, aihub.Name, false); err != nil {
@@ -136,6 +159,21 @@ func TestGatewayTakesPlansFromTheAIHub(t *testing.T) {
 		assert.Equal(t, http.StatusOK, code, string(body))
 	})
 
+	t.Run("an agent offers the plan, which counts it apart from MCP proxies", func(t *testing.T) {
+		code, body := call(http.MethodPut, agentPlans, map[string]any{"subscriptionPlans": []string{plan, " " + plan}})
+		assert.Equal(t, []string{plan}, offered(t, code, body), "trimmed, without repeats")
+		assert.Equal(t, []string{plan}, readOffered(t))
+		u := usage(t)
+		assert.EqualValues(t, 1, u["agents"], "counted by the AI Gateway")
+		assert.EqualValues(t, 1, u["mcpProxies"], "the MCP proxy count is unchanged")
+		assert.Equal(t, false, u["inUse"])
+
+		code, body = call(http.MethodPut, agentPlans, map[string]any{"subscriptionPlans": []string{"gw-nope-" + suffix}})
+		assert.Equal(t, http.StatusBadRequest, code, string(body))
+		code, body = call(http.MethodGet, "/m/ai-gateway/agents/ghost/subscription-plans?project="+project, nil)
+		assert.Equal(t, http.StatusNotFound, code, string(body))
+	})
+
 	t.Run("a deprecated plan stays offered where it was, and can't be offered again", func(t *testing.T) {
 		code, body := call(http.MethodDelete, plansPath+"/"+plan, nil)
 		require.Equal(t, http.StatusOK, code, string(body))
@@ -159,5 +197,13 @@ func TestGatewayTakesPlansFromTheAIHub(t *testing.T) {
 		code, body = call(http.MethodDelete, proxies+"/offers-"+suffix, nil)
 		require.Equal(t, http.StatusNoContent, code, string(body))
 		assert.EqualValues(t, 0, usage(t)["mcpProxies"])
+
+		assert.Equal(t, []string{plan}, readOffered(t), "the agent's offer stays too")
+		code, body = call(http.MethodPut, agentPlans, map[string]any{"subscriptionPlans": []string{plan, other}})
+		assert.Equal(t, http.StatusBadRequest, code, string(body))
+		assert.Contains(t, string(body), "remove it before changing the offered plans")
+		code, body = call(http.MethodPut, agentPlans, map[string]any{"subscriptionPlans": []string{}})
+		assert.Equal(t, []string{}, offered(t, code, body), "offering none always saves")
+		assert.EqualValues(t, 0, usage(t)["agents"])
 	})
 }

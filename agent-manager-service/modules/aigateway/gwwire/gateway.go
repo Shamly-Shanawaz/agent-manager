@@ -39,6 +39,7 @@ type Gateway struct {
 	LLMProxyAPIKeyController     gwctl.LLMProxyAPIKeyController
 	AgentAPIKeyController        gwctl.AgentAPIKeyController
 	A2AAgentCardController       gwctl.A2AAgentCardController
+	AgentPlansController         gwctl.AgentPlansController
 	A2AProxyController           gwctl.A2AProxyController
 	LLMProxyDeploymentController gwctl.LLMProxyDeploymentController
 	MCPProxyController           gwctl.MCPProxyController

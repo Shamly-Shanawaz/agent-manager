@@ -177,8 +177,13 @@ func (module) Activate(_ context.Context, rt modkit.Runtime) error {
 	// subscribes then; meanwhile gateways pull when they reconnect. A plan made or changed here is not pushed:
 	// plans are subscribed to in the developer portal, so a plan reaches the gateways with its subscriptions.
 	if source, ok := gw.SubscriptionPlans.Source(); ok {
-		// The plans module reports how many MCP proxies offer a plan (offering doesn't lock it): it asks this module.
-		source.CountOffersWith(gwsvc.NewPlanOffers(rt.DB()).ProxiesOffering)
+		// The plans module reports how many MCP proxies and agents offer a plan (offering doesn't lock it): it
+		// asks this module.
+		offers := gwsvc.NewPlanOffers(rt.DB())
+		source.CountOffersWith(offers.ProxiesOffering)
+		if agents, ok := source.(subplanv1.AgentOfferCounting); ok {
+			agents.CountAgentOffersWith(offers.AgentsOffering)
+		}
 		broadcaster := gwsvc.NewSubscriptionPlanBroadcaster(gwrepo.NewGatewayRepo(rt.DB()),
 			gwsvc.NewGatewayEventsService(gw.EventHub))
 		// Each change is pushed to the organization's gateways, for the MCP proxy it is to, after its plan.
@@ -188,7 +193,8 @@ func (module) Activate(_ context.Context, rt modkit.Runtime) error {
 	rt.Provide(mcpcatalogv1.ID, gwsvc.NewMCPCatalog(gw.MCPProxyService))
 	// A2A agents as the gateway serves them, for the AI Hub to publish to API portals.
 	rt.Provide(agentcatalogv1.ID, gwsvc.NewAgentCatalog(rt.Core(), gwrepo.NewGatewayRepo(rt.DB()),
-		gwrepo.NewA2AProxyRepository(rt.DB(), rt.Core(), gw.Secrets), gwrepo.NewA2AAgentCardRepository(rt.DB())))
+		gwrepo.NewA2AProxyRepository(rt.DB(), rt.Core(), gw.Secrets), gwrepo.NewA2AAgentCardRepository(rt.DB()),
+		gwsvc.NewAgentPlans(rt.DB(), rt.Core(), gw.SubscriptionPlans)))
 	if gw.MCPProxyService != nil {
 		// A module that keeps state about MCP proxies (the AI Hub's portal listings) is told when one goes,
 		// through mcp.deletion/v1, looked up on every delete so the active set can change.

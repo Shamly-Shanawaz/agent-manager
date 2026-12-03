@@ -33,3 +33,10 @@ func registerA2AAgentCardRoutes(rr Router, ctrl gwctl.A2AAgentCardController) {
 	rr.HandleFuncWithValidationAndAllAuthz("DELETE "+agentCardBase+"/source", inProject(ctrl.DeleteAgentCardSource),
 		gwperm.AgentUpdate, gwperm.DeployNonProduction)
 }
+
+// registerAgentPlansRoutes serves an agent's Plans tab: reading it needs agent read, changing it agent update.
+func registerAgentPlansRoutes(rr Router, ctrl gwctl.AgentPlansController) {
+	const base = "/agents/{agentName}/subscription-plans"
+	rr.HandleFuncWithValidationAndAuthz("GET "+base, gwperm.AgentRead, inProject(ctrl.GetAgentSubscriptionPlans))
+	rr.HandleFuncWithValidationAndAuthz("PUT "+base, gwperm.AgentUpdate, inProject(ctrl.SetAgentSubscriptionPlans))
+}

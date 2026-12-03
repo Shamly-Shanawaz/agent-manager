@@ -58,6 +58,8 @@ type APIClient struct {
 
 	AgentIdentityAPI *AgentIdentityAPIService
 
+	AgentSubscriptionPlansAPI *AgentSubscriptionPlansAPIService
+
 	CatalogAPI *CatalogAPIService
 
 	DefaultAPI *DefaultAPIService
@@ -108,6 +110,7 @@ func NewAPIClient(cfg *Configuration) *APIClient {
 	c.AgentCardAPI = (*AgentCardAPIService)(&c.common)
 	c.AgentIdentitiesAPI = (*AgentIdentitiesAPIService)(&c.common)
 	c.AgentIdentityAPI = (*AgentIdentityAPIService)(&c.common)
+	c.AgentSubscriptionPlansAPI = (*AgentSubscriptionPlansAPIService)(&c.common)
 	c.CatalogAPI = (*CatalogAPIService)(&c.common)
 	c.DefaultAPI = (*DefaultAPIService)(&c.common)
 	c.GatewayIdentityProvidersAPI = (*GatewayIdentityProvidersAPIService)(&c.common)

@@ -128,6 +128,7 @@ var TeardownTables = []string{
 var FinalizeTables = []string{
 	"mod_ai_gateway_agent_bindings",
 	"mod_ai_gateway_agent_gateway_settings",
+	"mod_ai_gateway_agent_subscription_plans",
 }
 
 // bindingRequest is one requested binding, as stored.

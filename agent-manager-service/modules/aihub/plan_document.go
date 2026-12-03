@@ -39,7 +39,7 @@ import (
 //	  conditions: [...]
 //	status:                   # observed, set by the server and ignored on input
 //	  deprecated: false
-//	  usage: {inUse: true, mcpProxies: 1, subscriptions: 3}   # GET of one plan only
+//	  usage: {inUse: true, mcpProxies: 1, agents: 0, subscriptions: 3}   # GET of one plan only
 //
 // apiVersion is the version of the document's schema, separate from the URL's, as in Kubernetes. It is the
 // version the AI Gateway's documents (LLM providers) carry.
@@ -70,6 +70,7 @@ type planSpec struct {
 type usageResponse struct {
 	InUse         bool `json:"inUse"`
 	MCPProxies    int  `json:"mcpProxies"`
+	Agents        int  `json:"agents"`
 	Subscriptions int  `json:"subscriptions"`
 }
 
@@ -129,7 +130,7 @@ func documentFor(p *plan, use *usage) planDocument {
 	}
 	if use != nil {
 		doc.Status.Usage = &usageResponse{
-			InUse: use.inUse(), MCPProxies: use.MCPProxies, Subscriptions: use.Subscriptions,
+			InUse: use.inUse(), MCPProxies: use.MCPProxies, Agents: use.Agents, Subscriptions: use.Subscriptions,
 		}
 	}
 	return doc

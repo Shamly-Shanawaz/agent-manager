@@ -43,13 +43,15 @@ type AgentCatalog struct {
 	gateways gwrepo.GatewayRepository
 	proxies  gwrepo.A2AProxyRepository
 	cards    gwrepo.A2AAgentCardRepository
+	plans    *AgentPlans
 }
 
 // NewAgentCatalog creates the catalog.
 func NewAgentCatalog(
 	core modkit.CoreAPI, gateways gwrepo.GatewayRepository, proxies gwrepo.A2AProxyRepository, cards gwrepo.A2AAgentCardRepository,
+	plans *AgentPlans,
 ) *AgentCatalog {
-	return &AgentCatalog{core: core, gateways: gateways, proxies: proxies, cards: cards}
+	return &AgentCatalog{core: core, gateways: gateways, proxies: proxies, cards: cards, plans: plans}
 }
 
 var _ agentcatalogv1.Catalog = (*AgentCatalog)(nil)
@@ -81,6 +83,11 @@ func (c *AgentCatalog) Describe(ctx context.Context, orgID, projectName, agentNa
 	}
 	if out.ProjectName == "" {
 		out.ProjectName = projectName
+	}
+	if c.plans != nil {
+		if out.SubscriptionPlans, err = c.plans.Of(ctx, orgID, agent.ID); err != nil {
+			return nil, err
+		}
 	}
 	env, err := LookupEnvironment(ctx, c.core, orgID, gwmodels.DefaultEnvironmentName)
 	if err != nil {

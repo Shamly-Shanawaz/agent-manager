@@ -84,7 +84,7 @@ func productionURL(p *Publication) string {
 func listingURL(name, value string) (*string, error) {
 	v := strings.TrimSpace(value)
 	if v == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // no URL is not an error: the listing has none
 	}
 	if utf8.RuneCountInString(v) > maxListingEndpoint {
 		return nil, fmt.Errorf("%w: %s must be at most %d characters", httpx.ErrInvalidInput, name, maxListingEndpoint)

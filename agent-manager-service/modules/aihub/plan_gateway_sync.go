@@ -43,6 +43,13 @@ type planSource struct {
 // CountOffersWith takes the AI Gateway's count of the MCP proxies that offer a plan.
 func (s planSource) CountOffersWith(count subplanv1.OfferCounter) { s.plans.offers.Store(&count) }
 
+// CountAgentOffersWith takes the AI Gateway's count of the agents that offer a plan.
+func (s planSource) CountAgentOffersWith(count subplanv1.OfferCounter) {
+	s.plans.agentOffers.Store(&count)
+}
+
+var _ subplanv1.AgentOfferCounting = planSource{}
+
 // GetPlan reads one plan by its ID, for the push of a subscription's plan before the subscription.
 func (s planSource) GetPlan(ctx context.Context, orgID, planID string) (subplanv1.Plan, bool, error) {
 	p, err := s.plans.getByID(ctx, orgID, planID)

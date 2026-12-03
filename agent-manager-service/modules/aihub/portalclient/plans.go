@@ -132,7 +132,7 @@ func (c *client) plansPage(ctx context.Context, t Target, offset int) (*planList
 		defer drain(resp)
 		return nil, statusError(resp)
 	}
-	defer resp.Body.Close()
+	defer drain(resp)
 	var list planList
 	if err := json.NewDecoder(io.LimitReader(resp.Body, plansMaxResponseBytes)).Decode(&list); err != nil {
 		return nil, &Error{

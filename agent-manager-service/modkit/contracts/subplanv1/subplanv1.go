@@ -75,7 +75,7 @@ type Source interface {
 	ListPlans(ctx context.Context, orgID string) ([]Plan, error)
 	// GetPlan reads one plan by its ID. found is false when the organization has no such plan.
 	GetPlan(ctx context.Context, orgID, planID string) (plan Plan, found bool, err error)
-	// CountOffersWith hands the provider a count of what offers a plan (the MCP proxies and agents), which
+	// CountOffersWith hands the provider a count of what offers a plan (the MCP proxies of a gateway), which
 	// the provider reports as the plan's usage. The consumer calls it on every activation; nil stops counting.
 	CountOffersWith(count OfferCounter)
 
@@ -149,3 +149,11 @@ type SubscriptionChange struct {
 
 // OfferCounter counts what in an organization offers the plan with this handle.
 type OfferCounter func(ctx context.Context, orgID, handle string) (int, error)
+
+// AgentOfferCounting is what a Source that also reports the agents offering a plan implements. A consumer that
+// keeps agents' plans checks for it: CountOffersWith stays the count of MCP proxies.
+type AgentOfferCounting interface {
+	// CountAgentOffersWith hands the provider a count of the agents that offer a plan, reported apart from the
+	// MCP proxies. The consumer calls it on every activation; nil stops counting.
+	CountAgentOffersWith(count OfferCounter)
+}

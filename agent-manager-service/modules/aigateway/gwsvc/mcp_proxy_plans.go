@@ -41,6 +41,13 @@ const planStatusActive = "ACTIVE"
 //
 // Plans come from the module that owns them (subscription.plans/v1), so without it no plan can be added.
 func (s *MCPProxyService) offeredPlans(ctx context.Context, orgUUID string, requested *[]string, current []string) ([]string, error) {
+	return checkOfferedPlans(ctx, s.plans, orgUUID, requested, current)
+}
+
+// checkOfferedPlans is offeredPlans for anything that offers plans (an MCP proxy, an agent).
+func checkOfferedPlans(
+	ctx context.Context, owner *SubscriptionPlans, orgUUID string, requested *[]string, current []string,
+) ([]string, error) {
 	if requested == nil {
 		return nil, nil
 	}
@@ -61,7 +68,11 @@ func (s *MCPProxyService) offeredPlans(ctx context.Context, orgUUID string, requ
 		return handles, nil
 	}
 	added := slices.DeleteFunc(slices.Clone(handles), func(h string) bool { return slices.Contains(current, h) })
-	source, ok := s.planSource()
+	var source subplanv1.Source
+	ok := false
+	if owner != nil {
+		source, ok = owner.Source()
+	}
 	if !ok {
 		if len(added) == 0 {
 			// Only removals, which need no plan: allowed while the plans module is off.
@@ -93,14 +104,6 @@ func (s *MCPProxyService) offeredPlans(ctx context.Context, orgUUID string, requ
 		}
 	}
 	return handles, nil
-}
-
-// planSource is the module that owns plans, when one is active.
-func (s *MCPProxyService) planSource() (subplanv1.Source, bool) {
-	if s.plans == nil {
-		return nil, false
-	}
-	return s.plans.Source()
 }
 
 // sameHandles reports whether two lists name the same plans, in any order.

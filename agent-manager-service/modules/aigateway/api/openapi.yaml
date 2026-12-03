@@ -3928,6 +3928,89 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /agents/{agentName}/subscription-plans:
+    parameters: *agentCardPathParams
+    get:
+      tags:
+        - Agent Subscription Plans
+      summary: Get the subscription plans an agent offers
+      description: >-
+        Returns the handles of the subscription plans the agent offers (its Plans tab). The list is the same in
+        every environment; an agent that offers none returns an empty list.
+      operationId: getAgentSubscriptionPlans
+      responses:
+        "200":
+          description: The plans the agent offers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSubscriptionPlans"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Project or agent not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      tags:
+        - Agent Subscription Plans
+      summary: Set the subscription plans an agent offers
+      description: >-
+        Replaces the plans the agent offers. Each added plan must be an active plan of the organization that isn't
+        deprecated; a plan the agent already offers stays after it is deactivated or deprecated while the list is
+        sent back unchanged, and a deprecated one must be removed before the list can change otherwise. An empty
+        list offers none. Adding a plan needs the ai-hub module.
+      operationId: setAgentSubscriptionPlans
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentSubscriptionPlans"
+      responses:
+        "200":
+          description: The plans the agent now offers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSubscriptionPlans"
+        "400":
+          description: A plan is unknown, inactive or deprecated, or plans are not available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Project or agent not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /agents/{agentName}/agent-card/refresh:
     parameters: *agentCardPathParams
     post:
@@ -5827,6 +5910,18 @@ components:
           description: Whether credentials are allowed. Cannot be true when allowOrigin contains "*"
           default: false
 
+    AgentSubscriptionPlans:
+      type: object
+      description: The subscription plans an agent offers.
+      required:
+        - subscriptionPlans
+      properties:
+        subscriptionPlans:
+          type: array
+          description: Handles of the plans, in the order given; an empty list offers none.
+          items:
+            type: string
+          maxItems: 50
     AgentCardResponse:
       type: object
       description: An A2A agent's stored public agent card for one environment, and the state of its fetch.

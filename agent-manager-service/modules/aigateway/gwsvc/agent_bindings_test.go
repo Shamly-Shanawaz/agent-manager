@@ -102,9 +102,14 @@ func bindingsDB(t *testing.T) (db *gorm.DB, orgID, agentID string) {
 		}
 	})
 	require.NoError(t, dbmigrations.MigrateBaseline(db, "sqlite"))
-	module, err := os.ReadFile(filepath.Join("..", "migrations", "sqlite", "001_init.sql"))
+	files, err := filepath.Glob(filepath.Join("..", "migrations", "sqlite", "*.sql"))
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(string(module)).Error)
+	require.NotEmpty(t, files)
+	for _, f := range files { // Glob sorts, which is the order the runner applies them in.
+		module, err := os.ReadFile(f)
+		require.NoError(t, err)
+		require.NoError(t, db.Exec(string(module)).Error)
+	}
 
 	orgID, projectID, agentID := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	now := time.Now().UTC()

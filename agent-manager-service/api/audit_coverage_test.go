@@ -58,6 +58,7 @@ var gatewayControllerConstructors = []any{
 	gwctl.NewLLMProxyAPIKeyController,
 	gwctl.NewAgentAPIKeyController,
 	gwctl.NewA2AAgentCardController,
+	gwctl.NewAgentPlansController,
 	gwctl.NewA2AProxyController,
 	gwctl.NewLLMProxyDeploymentController,
 	gwctl.NewMCPProxyController,

@@ -90,7 +90,7 @@ func (f agentCatalogFixture) catalog() *AgentCatalog {
 			return f.card, nil
 		},
 	}
-	return NewAgentCatalog(core, gateways, proxies, cards)
+	return NewAgentCatalog(core, gateways, proxies, cards, nil)
 }
 
 func exposedAgentFixture() agentCatalogFixture {

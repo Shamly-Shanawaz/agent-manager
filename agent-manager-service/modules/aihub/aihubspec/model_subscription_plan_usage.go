@@ -17,12 +17,14 @@ import (
 // checks if the SubscriptionPlanUsage type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &SubscriptionPlanUsage{}
 
-// SubscriptionPlanUsage What offers or uses the plan. A plan in use (one with subscriptions) keeps its name, conditions and expiry. Offering a plan on an MCP proxy doesn't put it in use.
+// SubscriptionPlanUsage What offers or uses the plan. A plan in use (one with subscriptions) keeps its name, conditions and expiry. Offering a plan on an MCP proxy or an agent doesn't put it in use.
 type SubscriptionPlanUsage struct {
 	// Whether the plan has subscriptions, so its name, conditions and expiry can't change.
 	InUse bool `json:"inUse"`
 	// The MCP proxies offering the plan.
 	McpProxies int32 `json:"mcpProxies"`
+	// The agents offering the plan.
+	Agents int32 `json:"agents"`
 	// The subscriptions on the plan.
 	Subscriptions int32 `json:"subscriptions"`
 }
@@ -31,10 +33,11 @@ type SubscriptionPlanUsage struct {
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewSubscriptionPlanUsage(inUse bool, mcpProxies int32, subscriptions int32) *SubscriptionPlanUsage {
+func NewSubscriptionPlanUsage(inUse bool, mcpProxies int32, agents int32, subscriptions int32) *SubscriptionPlanUsage {
 	this := SubscriptionPlanUsage{}
 	this.InUse = inUse
 	this.McpProxies = mcpProxies
+	this.Agents = agents
 	this.Subscriptions = subscriptions
 	return &this
 }
@@ -95,6 +98,30 @@ func (o *SubscriptionPlanUsage) SetMcpProxies(v int32) {
 	o.McpProxies = v
 }
 
+// GetAgents returns the Agents field value
+func (o *SubscriptionPlanUsage) GetAgents() int32 {
+	if o == nil {
+		var ret int32
+		return ret
+	}
+
+	return o.Agents
+}
+
+// GetAgentsOk returns a tuple with the Agents field value
+// and a boolean to check if the value has been set.
+func (o *SubscriptionPlanUsage) GetAgentsOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return &o.Agents, true
+}
+
+// SetAgents sets field value
+func (o *SubscriptionPlanUsage) SetAgents(v int32) {
+	o.Agents = v
+}
+
 // GetSubscriptions returns the Subscriptions field value
 func (o *SubscriptionPlanUsage) GetSubscriptions() int32 {
 	if o == nil {
@@ -131,6 +158,7 @@ func (o SubscriptionPlanUsage) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["inUse"] = o.InUse
 	toSerialize["mcpProxies"] = o.McpProxies
+	toSerialize["agents"] = o.Agents
 	toSerialize["subscriptions"] = o.Subscriptions
 	return toSerialize, nil
 }

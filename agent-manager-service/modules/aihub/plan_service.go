@@ -101,9 +101,11 @@ type planUpdate struct {
 }
 
 // usage is what offers or uses a plan. A plan in use (one with subscriptions; later also one published to a
-// developer portal) keeps its name, conditions and expiry. Offering a plan on an MCP proxy doesn't lock it.
+// developer portal) keeps its name, conditions and expiry. Offering a plan on an MCP proxy or an agent doesn't
+// lock it.
 type usage struct {
 	MCPProxies    int
+	Agents        int
 	Subscriptions int
 }
 
@@ -152,8 +154,10 @@ type planService struct {
 	// offers counts the MCP proxies that offer a plan, as the AI Gateway reports them
 	// (subplanv1.Source.CountOffersWith); nil without a gateway.
 	offers atomic.Pointer[subplanv1.OfferCounter]
-	log    *slog.Logger
-	now    func() time.Time
+	// agentOffers counts the agents that offer a plan (subplanv1.AgentOfferCounting); nil without a gateway.
+	agentOffers atomic.Pointer[subplanv1.OfferCounter]
+	log         *slog.Logger
+	now         func() time.Time
 }
 
 type planRow struct {
@@ -679,20 +683,27 @@ func nullable(s string) *string {
 	return &s
 }
 
-// proxyUsage counts what uses a plan: the subscriptions on it, and the MCP proxies that offer it, with the
-// counter the AI Gateway handed over (without one, nothing offers plans).
+// proxyUsage counts what uses a plan: the subscriptions on it, and the MCP proxies and agents that offer it,
+// with the counters the AI Gateway handed over (without them, nothing offers plans).
 func (s *planService) proxyUsage(ctx context.Context, tx *gorm.DB, orgID, handle string) (usage, error) {
 	subs, err := countOnPlan(tx, orgID, handle)
 	if err != nil {
 		return usage{}, err
 	}
-	count := s.offers.Load()
-	if count == nil || *count == nil {
-		return usage{Subscriptions: subs}, nil
-	}
-	n, err := (*count)(ctx, orgID, handle)
-	if err != nil {
+	u := usage{Subscriptions: subs}
+	if u.MCPProxies, err = countWith(ctx, s.offers.Load(), orgID, handle); err != nil {
 		return usage{}, fmt.Errorf("count MCP proxies offering plan %s: %w", handle, err)
 	}
-	return usage{MCPProxies: n, Subscriptions: subs}, nil
+	if u.Agents, err = countWith(ctx, s.agentOffers.Load(), orgID, handle); err != nil {
+		return usage{}, fmt.Errorf("count agents offering plan %s: %w", handle, err)
+	}
+	return u, nil
+}
+
+// countWith runs a counter the AI Gateway handed over; none counts 0.
+func countWith(ctx context.Context, count *subplanv1.OfferCounter, orgID, handle string) (int, error) {
+	if count == nil || *count == nil {
+		return 0, nil
+	}
+	return (*count)(ctx, orgID, handle)
 }

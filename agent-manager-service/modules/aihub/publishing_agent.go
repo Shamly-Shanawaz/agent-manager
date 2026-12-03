@@ -486,7 +486,7 @@ func (s *agentPublishingService) ListForAgent(ctx context.Context, orgID string,
 func (s *agentPublishingService) AgentDeleted(ctx context.Context, orgID, agentID string) error {
 	id, err := uuid.Parse(agentID)
 	if err != nil {
-		return nil //nolint:nilerr // not an id this module can have stored
+		return nil // not an id this module can have stored
 	}
 	// As Platform API: the agent's drafts and listing records go; the portals are
 	// not called, so its listings stay there. Detached with a deadline of its own,

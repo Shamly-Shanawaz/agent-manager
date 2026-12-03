@@ -2373,8 +2373,8 @@ components:
       type: object
       description: >-
         What offers or uses the plan. A plan in use (one with subscriptions) keeps its name, conditions and expiry.
-        Offering a plan on an MCP proxy doesn't put it in use.
-      required: [inUse, mcpProxies, subscriptions]
+        Offering a plan on an MCP proxy or an agent doesn't put it in use.
+      required: [inUse, mcpProxies, agents, subscriptions]
       properties:
         inUse:
           type: boolean
@@ -2382,6 +2382,9 @@ components:
         mcpProxies:
           type: integer
           description: The MCP proxies offering the plan.
+        agents:
+          type: integer
+          description: The agents offering the plan.
         subscriptions:
           type: integer
           description: The subscriptions on the plan.
