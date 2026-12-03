@@ -3047,6 +3047,17 @@ components:
         refreshCard:
           type: boolean
           description: Replace an existing draft's Agent Card with the one the gateway serves now.
+        subscriptionPlanIds:
+          type: array
+          maxItems: 20
+          description: >-
+            Handles of the subscription plans the listing offers, from those the agent offers (its Plans tab). Each
+            added plan must be active and not deprecated. Leaving it out keeps the draft's plans; a new draft then
+            starts with every active plan the agent offers. An empty list offers none. Publishing creates each plan
+            on the portal if it lacks it, or updates its name and request limits there.
+          items:
+            type: string
+            maxLength: 40
 
     AgentCardSummary:
       type: object
@@ -3073,7 +3084,7 @@ components:
 
     AgentPublicationDraftResponse:
       type: object
-      required: [portalHandle, projectName, agentName, portalRef, displayName, version, description, agentVisibility, tags, labels, owners, endpointUrl, productionUrl, sandboxUrl, cardUrl, card, cardChanged, hasThumbnail, hasLandingPage, updatedBy, updatedAt]
+      required: [portalHandle, projectName, agentName, portalRef, displayName, version, description, agentVisibility, tags, labels, owners, endpointUrl, productionUrl, sandboxUrl, cardUrl, card, cardChanged, hasThumbnail, hasLandingPage, subscriptionPlans, updatedBy, updatedAt]
       properties:
         portalHandle:
           type: string
@@ -3124,6 +3135,11 @@ components:
           type: boolean
         hasLandingPage:
           type: boolean
+        subscriptionPlans:
+          type: array
+          description: The subscription plans the listing offers.
+          items:
+            $ref: "#/components/schemas/ListingPlan"
         updatedBy:
           type: string
         updatedAt:
@@ -3132,7 +3148,7 @@ components:
 
     AgentPublicationResponse:
       type: object
-      required: [portalHandle, portalName, projectName, agentName, portalRef, displayName, version, description, agentVisibility, tags, labels, owners, endpointUrl, productionUrl, sandboxUrl, cardUrl, status, card, hasThumbnail, hasLandingPage, viewUrl, publishedBy, publishedAt]
+      required: [portalHandle, portalName, projectName, agentName, portalRef, displayName, version, description, agentVisibility, tags, labels, owners, endpointUrl, productionUrl, sandboxUrl, cardUrl, status, card, hasThumbnail, hasLandingPage, subscriptionPlans, viewUrl, publishedBy, publishedAt]
       properties:
         portalHandle:
           type: string
@@ -3182,6 +3198,11 @@ components:
           type: boolean
         hasLandingPage:
           type: boolean
+        subscriptionPlans:
+          type: array
+          description: The subscription plans the listing offers.
+          items:
+            $ref: "#/components/schemas/ListingPlan"
         viewUrl:
           type: string
           description: The listing's page on the portal.

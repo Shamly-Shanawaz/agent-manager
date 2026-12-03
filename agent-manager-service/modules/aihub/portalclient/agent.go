@@ -72,7 +72,10 @@ type agentSpec struct {
 	Labels              []string              `yaml:"labels,omitempty"`
 	Tags                []string              `yaml:"tags,omitempty"`
 	BusinessInformation *metadataBusinessInfo `yaml:"businessInformation,omitempty"`
-	Interfaces          []agentInterface      `yaml:"interfaces"`
+	// SubscriptionPlans are the handles of the plans the listing offers. omitempty: the portal counts an empty
+	// list as present, and an agent listing offers plans only when it has some.
+	SubscriptionPlans []string         `yaml:"subscriptionPlans,omitempty"`
+	Interfaces        []agentInterface `yaml:"interfaces"`
 }
 
 type agentInterface struct {
@@ -124,6 +127,8 @@ func agentDocument(l AgentListing) ([]byte, error) {
 		AgentVisibility: orDefault(l.AgentVisibility, "VISIBLE"),
 		Labels:          l.Labels,
 		Tags:            l.Tags,
+		// Left out when none: the portal then stores none, on create and on update.
+		SubscriptionPlans: l.SubscriptionPlans,
 		Interfaces: []agentInterface{{
 			Type:      "A2A",
 			CardURL:   l.CardURL,

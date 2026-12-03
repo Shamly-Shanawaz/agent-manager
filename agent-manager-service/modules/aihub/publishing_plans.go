@@ -98,6 +98,12 @@ func requestLimits(conditions []Condition) []portalclient.PlanLimit {
 	return limits
 }
 
+// What draftPlans and publishPlans call the item that offers the plans, in their messages.
+const (
+	itemMCPProxy = "MCP proxy"
+	itemAgent    = "agent"
+)
+
 // SetPlans gives the service the organization's plans. Without them a listing offers no plans.
 func (s *publishingService) SetPlans(lookup PlanLookup) { s.plans = lookup }
 
@@ -123,11 +129,11 @@ func cleanPlanHandles(handles []string) ([]string, error) {
 }
 
 // draftPlans decides the plans a saved draft offers. requested nil keeps current; a new draft (current nil and
-// isNew) starts with every usable plan the proxy offers. A requested list must name plans the proxy offers that
-// are usable; a plan the draft already offers may stay as it is, so saving other details still works after a
-// plan was deactivated (publishing then refuses it).
+// isNew) starts with every usable plan the item (an MCP proxy or an agent, named by item) offers. A requested
+// list must name plans the item offers that are usable; a plan the draft already offers may stay as it is, so
+// saving other details still works after a plan was deactivated (publishing then refuses it).
 func (s *publishingService) draftPlans(
-	ctx context.Context, orgID string, offered, current, requested []string, keep, isNew bool,
+	ctx context.Context, orgID, item string, offered, current, requested []string, keep, isNew bool,
 ) ([]string, error) {
 	if keep && !isNew {
 		return current, nil
@@ -158,8 +164,8 @@ func (s *publishingService) draftPlans(
 			continue
 		}
 		if !slices.Contains(offered, h) {
-			return nil, fmt.Errorf("%w: the MCP proxy doesn't offer subscription plan %q; offer it on the proxy's Plans tab first",
-				httpx.ErrInvalidInput, h)
+			return nil, fmt.Errorf("%w: the %s doesn't offer subscription plan %q; offer it on the %s's Plans tab first",
+				httpx.ErrInvalidInput, item, h, item)
 		}
 		if p, ok := plans[h]; !ok || !p.Usable {
 			return nil, fmt.Errorf("%w: subscription plan %q was not found, is not active or is deprecated",
@@ -169,9 +175,9 @@ func (s *publishingService) draftPlans(
 	return handles, nil
 }
 
-// publishPlans checks the plans a draft offers just before it is published: each still offered by the proxy
-// and usable.
-func (s *publishingService) publishPlans(ctx context.Context, orgID string, offered, handles []string) ([]ListingPlan, error) {
+// publishPlans checks the plans a draft offers just before it is published: each still offered by the item (an
+// MCP proxy or an agent, named by item) and usable.
+func (s *publishingService) publishPlans(ctx context.Context, orgID, item string, offered, handles []string) ([]ListingPlan, error) {
 	if len(handles) == 0 {
 		return nil, nil
 	}
@@ -192,8 +198,8 @@ func (s *publishingService) publishPlans(ctx context.Context, orgID string, offe
 			return nil, fmt.Errorf("%w: subscription plan %q is not active or is deprecated; remove it from the listing",
 				ErrStateConflict, h)
 		case !slices.Contains(offered, h):
-			return nil, fmt.Errorf("%w: the MCP proxy no longer offers subscription plan %q; remove it from the listing",
-				ErrStateConflict, h)
+			return nil, fmt.Errorf("%w: the %s no longer offers subscription plan %q; remove it from the listing",
+				ErrStateConflict, item, h)
 		}
 		out = append(out, p)
 	}

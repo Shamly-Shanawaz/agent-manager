@@ -244,7 +244,8 @@ func (s *publishingService) SaveDraft(
 	if in.SubscriptionPlans != nil {
 		requested = *in.SubscriptionPlans
 	}
-	plans, err := s.draftPlans(ctx, orgID, proxy.SubscriptionPlans, current, requested, in.SubscriptionPlans == nil, existing == nil)
+	plans, err := s.draftPlans(ctx, orgID, itemMCPProxy, proxy.SubscriptionPlans, current, requested,
+		in.SubscriptionPlans == nil, existing == nil)
 	if err != nil {
 		return nil, err
 	}
@@ -385,7 +386,7 @@ func (s *publishingService) Publish(ctx context.Context, orgID, portalHandle, pr
 	if err != nil {
 		return nil, false, err
 	}
-	plans, err := s.publishPlans(ctx, orgID, proxy.SubscriptionPlans, draft.SubscriptionPlans)
+	plans, err := s.publishPlans(ctx, orgID, itemMCPProxy, proxy.SubscriptionPlans, draft.SubscriptionPlans)
 	if err != nil {
 		return nil, false, err
 	}

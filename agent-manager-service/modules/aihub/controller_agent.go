@@ -98,6 +98,11 @@ func (c *agentController) SaveAgentDraft(w http.ResponseWriter, r *http.Request)
 			TechnicalOwnerEmail: valueOrEmpty(o.TechnicalOwnerEmail),
 		}
 	}
+	// Left out (nil) keeps the draft's plans; [] decodes to an empty list and offers none.
+	if req.SubscriptionPlanIds != nil {
+		plans := req.SubscriptionPlanIds
+		in.SubscriptionPlans = &plans
+	}
 	if req.RefreshCard != nil {
 		in.RefreshDefinition = *req.RefreshCard
 	}
@@ -327,55 +332,57 @@ func toAgentCardSummary(c AgentCardInfo) aihubspec.AgentCardSummary {
 func toAgentDraftResponse(l *AgentListing) aihubspec.AgentPublicationDraftResponse {
 	p := l.Publication
 	return aihubspec.AgentPublicationDraftResponse{
-		PortalHandle:    l.Portal.Handle,
-		ProjectName:     l.Agent.Project,
-		AgentName:       l.Agent.Name,
-		PortalRef:       p.PortalRef,
-		DisplayName:     p.DisplayName,
-		Version:         p.Version,
-		Description:     valueOrEmpty(p.Description),
-		AgentVisibility: agentVisibility(p),
-		Tags:            nonNilList(p.Tags),
-		Labels:          nonNilList(p.Labels),
-		Owners:          toOwners(p),
-		EndpointUrl:     p.EndpointURL,
-		ProductionUrl:   productionURL(p),
-		SandboxUrl:      valueOrEmpty(p.SandboxURL),
-		CardUrl:         l.CardURL,
-		Card:            toAgentCardSummary(l.Card),
-		CardChanged:     l.CardChanged,
-		HasThumbnail:    l.HasThumbnail,
-		HasLandingPage:  l.HasLandingPage,
-		UpdatedBy:       valueOrEmpty(p.UpdatedBy),
-		UpdatedAt:       p.UpdatedAt,
+		PortalHandle:      l.Portal.Handle,
+		ProjectName:       l.Agent.Project,
+		AgentName:         l.Agent.Name,
+		PortalRef:         p.PortalRef,
+		DisplayName:       p.DisplayName,
+		Version:           p.Version,
+		Description:       valueOrEmpty(p.Description),
+		AgentVisibility:   agentVisibility(p),
+		Tags:              nonNilList(p.Tags),
+		Labels:            nonNilList(p.Labels),
+		Owners:            toOwners(p),
+		EndpointUrl:       p.EndpointURL,
+		ProductionUrl:     productionURL(p),
+		SandboxUrl:        valueOrEmpty(p.SandboxURL),
+		CardUrl:           l.CardURL,
+		Card:              toAgentCardSummary(l.Card),
+		CardChanged:       l.CardChanged,
+		HasThumbnail:      l.HasThumbnail,
+		HasLandingPage:    l.HasLandingPage,
+		SubscriptionPlans: toListingPlans(l.Plans),
+		UpdatedBy:         valueOrEmpty(p.UpdatedBy),
+		UpdatedAt:         p.UpdatedAt,
 	}
 }
 
 func toAgentPublicationResponse(l *AgentListing) aihubspec.AgentPublicationResponse {
 	p := l.Publication
 	return aihubspec.AgentPublicationResponse{
-		PortalHandle:    l.Portal.Handle,
-		PortalName:      l.Portal.DisplayName,
-		ProjectName:     l.Agent.Project,
-		AgentName:       l.Agent.Name,
-		PortalRef:       p.PortalRef,
-		DisplayName:     p.DisplayName,
-		Version:         p.Version,
-		Description:     valueOrEmpty(p.Description),
-		AgentVisibility: agentVisibility(p),
-		Tags:            nonNilList(p.Tags),
-		Labels:          nonNilList(p.Labels),
-		Owners:          toOwners(p),
-		EndpointUrl:     p.EndpointURL,
-		ProductionUrl:   productionURL(p),
-		SandboxUrl:      valueOrEmpty(p.SandboxURL),
-		CardUrl:         l.CardURL,
-		Status:          valueOrEmpty(p.Status),
-		Card:            toAgentCardSummary(l.Card),
-		HasThumbnail:    l.HasThumbnail,
-		HasLandingPage:  l.HasLandingPage,
-		ViewUrl:         l.ViewURL,
-		PublishedBy:     valueOrEmpty(p.UpdatedBy),
-		PublishedAt:     p.UpdatedAt,
+		PortalHandle:      l.Portal.Handle,
+		PortalName:        l.Portal.DisplayName,
+		ProjectName:       l.Agent.Project,
+		AgentName:         l.Agent.Name,
+		PortalRef:         p.PortalRef,
+		DisplayName:       p.DisplayName,
+		Version:           p.Version,
+		Description:       valueOrEmpty(p.Description),
+		AgentVisibility:   agentVisibility(p),
+		Tags:              nonNilList(p.Tags),
+		Labels:            nonNilList(p.Labels),
+		Owners:            toOwners(p),
+		EndpointUrl:       p.EndpointURL,
+		ProductionUrl:     productionURL(p),
+		SandboxUrl:        valueOrEmpty(p.SandboxURL),
+		CardUrl:           l.CardURL,
+		Status:            valueOrEmpty(p.Status),
+		Card:              toAgentCardSummary(l.Card),
+		HasThumbnail:      l.HasThumbnail,
+		HasLandingPage:    l.HasLandingPage,
+		SubscriptionPlans: toListingPlans(l.Plans),
+		ViewUrl:           l.ViewURL,
+		PublishedBy:       valueOrEmpty(p.UpdatedBy),
+		PublishedAt:       p.UpdatedAt,
 	}
 }

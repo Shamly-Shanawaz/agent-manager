@@ -42,6 +42,8 @@ type AgentPublicationResponse struct {
 	Card            AgentCardSummary `json:"card"`
 	HasThumbnail    bool             `json:"hasThumbnail"`
 	HasLandingPage  bool             `json:"hasLandingPage"`
+	// The subscription plans the listing offers.
+	SubscriptionPlans []ListingPlan `json:"subscriptionPlans"`
 	// The listing's page on the portal.
 	ViewUrl     string    `json:"viewUrl"`
 	PublishedBy string    `json:"publishedBy"`
@@ -52,7 +54,7 @@ type AgentPublicationResponse struct {
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewAgentPublicationResponse(portalHandle string, portalName string, projectName string, agentName string, portalRef string, displayName string, version string, description string, endpointUrl string, productionUrl string, sandboxUrl string, cardUrl string, agentVisibility string, tags []string, labels []string, owners ListingOwners, status string, card AgentCardSummary, hasThumbnail bool, hasLandingPage bool, viewUrl string, publishedBy string, publishedAt time.Time) *AgentPublicationResponse {
+func NewAgentPublicationResponse(portalHandle string, portalName string, projectName string, agentName string, portalRef string, displayName string, version string, description string, endpointUrl string, productionUrl string, sandboxUrl string, cardUrl string, agentVisibility string, tags []string, labels []string, owners ListingOwners, status string, card AgentCardSummary, hasThumbnail bool, hasLandingPage bool, subscriptionPlans []ListingPlan, viewUrl string, publishedBy string, publishedAt time.Time) *AgentPublicationResponse {
 	this := AgentPublicationResponse{}
 	this.PortalHandle = portalHandle
 	this.PortalName = portalName
@@ -74,6 +76,7 @@ func NewAgentPublicationResponse(portalHandle string, portalName string, project
 	this.Card = card
 	this.HasThumbnail = hasThumbnail
 	this.HasLandingPage = hasLandingPage
+	this.SubscriptionPlans = subscriptionPlans
 	this.ViewUrl = viewUrl
 	this.PublishedBy = publishedBy
 	this.PublishedAt = publishedAt
@@ -568,6 +571,30 @@ func (o *AgentPublicationResponse) SetHasLandingPage(v bool) {
 	o.HasLandingPage = v
 }
 
+// GetSubscriptionPlans returns the SubscriptionPlans field value
+func (o *AgentPublicationResponse) GetSubscriptionPlans() []ListingPlan {
+	if o == nil {
+		var ret []ListingPlan
+		return ret
+	}
+
+	return o.SubscriptionPlans
+}
+
+// GetSubscriptionPlansOk returns a tuple with the SubscriptionPlans field value
+// and a boolean to check if the value has been set.
+func (o *AgentPublicationResponse) GetSubscriptionPlansOk() ([]ListingPlan, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.SubscriptionPlans, true
+}
+
+// SetSubscriptionPlans sets field value
+func (o *AgentPublicationResponse) SetSubscriptionPlans(v []ListingPlan) {
+	o.SubscriptionPlans = v
+}
+
 // GetViewUrl returns the ViewUrl field value
 func (o *AgentPublicationResponse) GetViewUrl() string {
 	if o == nil {
@@ -670,6 +697,7 @@ func (o AgentPublicationResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize["card"] = o.Card
 	toSerialize["hasThumbnail"] = o.HasThumbnail
 	toSerialize["hasLandingPage"] = o.HasLandingPage
+	toSerialize["subscriptionPlans"] = o.SubscriptionPlans
 	toSerialize["viewUrl"] = o.ViewUrl
 	toSerialize["publishedBy"] = o.PublishedBy
 	toSerialize["publishedAt"] = o.PublishedAt

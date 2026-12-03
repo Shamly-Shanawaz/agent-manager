@@ -47,8 +47,10 @@ export interface ListingPlansTabProps {
   onChange?: (selected: string[]) => void;
   disabled?: boolean;
   loading?: boolean;
-  /** Where the MCP server's own plans are offered (its Subscription Plans tab). */
+  /** Where the MCP server's or agent's own plans are offered (its Subscription Plans tab). */
   serverPlansHref?: string;
+  /** What the listing is of, in the texts: "MCP server" (the default) or "agent". */
+  itemNoun?: string;
   /** The organization's plans can't be read: cards show handles only. */
   plansUnreadable?: boolean;
 }
@@ -57,12 +59,16 @@ export interface ListingPlansTabProps {
 type Accent = "primary" | "success";
 
 /** What a problem means on the published version, as the API Control Plane's plan card tooltips. */
-const PUBLISHED_HINT: Record<NonNullable<ListingPlanOption["problem"]>, string> = {
-  Deleted: "This plan was deleted. Republish to remove it from the listing.",
-  Deprecated: "This plan is deprecated. Republish to remove it from the listing.",
-  Inactive: "Plan is inactive. Republish to remove it from the listing.",
-  "Not offered": "The MCP server no longer offers this plan. Republish to remove it from the listing.",
-};
+const publishedHint = (
+  problem: NonNullable<ListingPlanOption["problem"]>,
+  itemNoun: string,
+): string =>
+  ({
+    Deleted: "This plan was deleted. Republish to remove it from the listing.",
+    Deprecated: "This plan is deprecated. Republish to remove it from the listing.",
+    Inactive: "Plan is inactive. Republish to remove it from the listing.",
+    "Not offered": `The ${itemNoun} no longer offers this plan. Republish to remove it from the listing.`,
+  })[problem];
 
 /** The drawn checkbox (a real one can't sit in the card's button); grey for an unusable plan. */
 function SelectionSquare({
@@ -101,17 +107,19 @@ function PlanCard({
   selected,
   onToggle,
   readOnly,
+  itemNoun,
 }: {
   option: ListingPlanOption;
   selected: boolean;
   onToggle?: () => void;
   readOnly: boolean;
+  itemNoun: string;
 }) {
   const accent: Accent = readOnly ? "success" : "primary";
   const unavailable = !!option.problem;
   const highlighted = selected && !unavailable;
   const deleted = option.problem === "Deleted";
-  const hint = readOnly && option.problem ? PUBLISHED_HINT[option.problem] : "";
+  const hint = readOnly && option.problem ? publishedHint(option.problem, itemNoun) : "";
   return (
     <Tooltip title={hint} describeChild>
       <Form.CardButton
@@ -231,7 +239,8 @@ function SelectionSummary({
 }
 
 /**
- * "Subscription plans": which of the MCP server's plans this listing offers on the portal,
+ * "Subscription plans": which of the MCP server's (or agent's) plans this listing offers on the
+ * portal,
  * laid out as the API Control Plane's tab (count, Select all, plan cards with their limit).
  */
 export function ListingPlansTab({
@@ -242,6 +251,7 @@ export function ListingPlansTab({
   loading,
   serverPlansHref,
   plansUnreadable,
+  itemNoun = "MCP server",
 }: ListingPlansTabProps) {
   if (loading) return <Skeleton variant="rounded" height={160} />;
   const readOnly = !onChange;
@@ -252,16 +262,18 @@ export function ListingPlansTab({
         icon={CreditCard}
         compact
         contained={false}
-        title={readOnly ? "This listing has no subscription plans" : "This MCP server offers no subscription plans"}
+        title={
+          readOnly ? "This listing has no subscription plans" : `This ${itemNoun} offers no subscription plans`
+        }
         description={
           readOnly
             ? "Developers find this listing and connect to it; they can't subscribe to it."
-            : "A listing offers the plans its MCP server offers. Offer plans on the server first, then pick them here."
+            : `A listing offers the plans its ${itemNoun} offers. Offer plans on the ${itemNoun === "MCP server" ? "server" : itemNoun} first, then pick them here.`
         }
         actions={
           !readOnly && serverPlansHref ? (
             <Button variant="outlined" component={RouterLink} to={serverPlansHref}>
-              {"Go to the server's plans"}
+              {itemNoun === "MCP server" ? "Go to the server's plans" : `Go to the ${itemNoun}'s plans`}
             </Button>
           ) : undefined
         }
@@ -324,6 +336,7 @@ export function ListingPlansTab({
             key={option.id}
             option={option}
             readOnly={readOnly}
+            itemNoun={itemNoun}
             selected={selected.includes(option.id)}
             onToggle={
               readOnly || disabled

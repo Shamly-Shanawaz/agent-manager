@@ -294,6 +294,11 @@ export interface AgentPublicationDraftRequest extends Partial<ListingDetails> {
   description?: string;
   /** Take the Agent Card the gateway serves now into an existing draft. */
   refreshCard?: boolean;
+  /**
+   * Handles of the plans the listing offers, from those the agent offers. Left out keeps the
+   * draft's plans; a new draft starts with the agent's active plans. Empty offers none.
+   */
+  subscriptionPlanIds?: string[];
 }
 
 export interface AgentPublicationDraft extends ListingDetails {
@@ -314,6 +319,8 @@ export interface AgentPublicationDraft extends ListingDetails {
   cardChanged: boolean;
   hasThumbnail: boolean;
   hasLandingPage: boolean;
+  /** The plans the draft offers. */
+  subscriptionPlans: ListingPlan[];
   updatedBy: string;
   updatedAt: string;
 }
@@ -333,6 +340,8 @@ export interface AgentPublication extends ListingDetails {
   card: AgentCardSummary;
   hasThumbnail: boolean;
   hasLandingPage: boolean;
+  /** The plans the listing offers. */
+  subscriptionPlans: ListingPlan[];
   viewUrl: string;
   publishedBy: string;
   publishedAt: string;

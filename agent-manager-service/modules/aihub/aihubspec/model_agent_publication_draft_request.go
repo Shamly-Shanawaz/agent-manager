@@ -34,6 +34,8 @@ type AgentPublicationDraftRequest struct {
 	Owners *ListingOwners `json:"owners,omitempty"`
 	// Replace an existing draft's Agent Card with the one the gateway serves now.
 	RefreshCard *bool `json:"refreshCard,omitempty"`
+	// Handles of the subscription plans the listing offers, from those the agent offers (its Plans tab). Each added plan must be active and not deprecated. Leaving it out keeps the draft's plans; a new draft then starts with every active plan the agent offers. An empty list offers none. Publishing creates each plan on the portal if it lacks it, or updates its name and request limits there.
+	SubscriptionPlanIds []string `json:"subscriptionPlanIds,omitempty"`
 }
 
 // NewAgentPublicationDraftRequest instantiates a new AgentPublicationDraftRequest object
@@ -359,6 +361,38 @@ func (o *AgentPublicationDraftRequest) SetRefreshCard(v bool) {
 	o.RefreshCard = &v
 }
 
+// GetSubscriptionPlanIds returns the SubscriptionPlanIds field value if set, zero value otherwise.
+func (o *AgentPublicationDraftRequest) GetSubscriptionPlanIds() []string {
+	if o == nil || IsNil(o.SubscriptionPlanIds) {
+		var ret []string
+		return ret
+	}
+	return o.SubscriptionPlanIds
+}
+
+// GetSubscriptionPlanIdsOk returns a tuple with the SubscriptionPlanIds field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *AgentPublicationDraftRequest) GetSubscriptionPlanIdsOk() ([]string, bool) {
+	if o == nil || IsNil(o.SubscriptionPlanIds) {
+		return nil, false
+	}
+	return o.SubscriptionPlanIds, true
+}
+
+// HasSubscriptionPlanIds returns a boolean if a field has been set.
+func (o *AgentPublicationDraftRequest) HasSubscriptionPlanIds() bool {
+	if o != nil && !IsNil(o.SubscriptionPlanIds) {
+		return true
+	}
+
+	return false
+}
+
+// SetSubscriptionPlanIds gets a reference to the given []string and assigns it to the SubscriptionPlanIds field.
+func (o *AgentPublicationDraftRequest) SetSubscriptionPlanIds(v []string) {
+	o.SubscriptionPlanIds = v
+}
+
 func (o AgentPublicationDraftRequest) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -394,6 +428,9 @@ func (o AgentPublicationDraftRequest) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.RefreshCard) {
 		toSerialize["refreshCard"] = o.RefreshCard
+	}
+	if !IsNil(o.SubscriptionPlanIds) {
+		toSerialize["subscriptionPlanIds"] = o.SubscriptionPlanIds
 	}
 	return toSerialize, nil
 }

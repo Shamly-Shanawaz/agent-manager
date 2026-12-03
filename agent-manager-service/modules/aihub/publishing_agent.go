@@ -86,6 +86,8 @@ type AgentListing struct {
 	ViewURL        string
 	HasThumbnail   bool
 	HasLandingPage bool
+	// Plans are the subscription plans the listing offers, named as they are now.
+	Plans []PlanRef
 }
 
 // AgentPublishingService publishes A2A agents the gateway serves to API
@@ -206,6 +208,19 @@ func (s *agentPublishingService) SaveDraft(
 	if description != "" {
 		desc = &description
 	}
+	// The plans the listing offers: those the agent offers (its Plans tab), as for an MCP proxy.
+	var current, requested []string
+	if existing != nil {
+		current = existing.SubscriptionPlans
+	}
+	if in.SubscriptionPlans != nil {
+		requested = *in.SubscriptionPlans
+	}
+	plans, err := s.draftPlans(ctx, orgID, itemAgent, agent.SubscriptionPlans, current, requested,
+		in.SubscriptionPlans == nil, existing == nil)
+	if err != nil {
+		return nil, err
+	}
 	if existing == nil {
 		handle, herr := agentHandle(agent.ProjectName, agent.Name)
 		if herr != nil {
@@ -226,6 +241,8 @@ func (s *agentPublishingService) SaveDraft(
 			Definition:  &card,
 			CreatedBy:   actor,
 			UpdatedBy:   actor,
+
+			SubscriptionPlans: plans,
 		}
 		details.applyTo(draft)
 		startWithGateway(draft)
@@ -240,6 +257,7 @@ func (s *agentPublishingService) SaveDraft(
 	readAt := existing.UpdatedAt
 	existing.DisplayName, existing.Version, existing.Description = displayName, version, desc
 	existing.EndpointURL, existing.UpdatedBy = agent.URL, actor
+	existing.SubscriptionPlans = plans
 	details.applyTo(existing)
 	if needCard {
 		card := string(agent.Card)
@@ -306,6 +324,10 @@ func (s *agentPublishingService) Publish(ctx context.Context, orgID, portalHandl
 	if err != nil {
 		return nil, false, err
 	}
+	plans, err := s.publishPlans(ctx, orgID, itemAgent, agent.SubscriptionPlans, draft.SubscriptionPlans)
+	if err != nil {
+		return nil, false, err
+	}
 	target, err := s.credentials.Target(ctx, portal)
 	if err != nil {
 		return nil, false, err
@@ -316,6 +338,11 @@ func (s *agentPublishingService) Publish(ctx context.Context, orgID, portalHandl
 	if err != nil {
 		return nil, false, s.agentPortalError(ctx, orgID, portal, "check the listing", err)
 	}
+	// The portal must have the plans before a listing can name them, as for an MCP proxy.
+	createdPlans, err := s.syncPlans(ctx, orgID, portal, target, plans)
+	if err != nil {
+		return nil, false, err
+	}
 	// As Platform API: a listing with this handle is updated, whoever made it, so a
 	// publish whose reply was lost (or not recorded here) heals on the next one.
 	if exists {
@@ -324,6 +351,7 @@ func (s *agentPublishingService) Publish(ctx context.Context, orgID, portalHandl
 		err = s.client.CreateAgent(ctx, target, listing)
 	}
 	if err != nil {
+		s.undoPlans(ctx, orgID, portal, target, createdPlans)
 		return nil, false, s.agentPortalError(ctx, orgID, portal, "push the listing", err)
 	}
 	// The content goes after the listing, every time: an empty archive clears
@@ -584,6 +612,11 @@ func (s *agentPublishingService) agentView(
 	if !p.IsDraft {
 		out.ViewURL = agentListingViewURL(portal, p.PortalRef)
 	}
+	plans, err := s.planRefs(ctx, p.OrgID, p.SubscriptionPlans)
+	if err != nil {
+		return nil, err
+	}
+	out.Plans = plans
 	kinds, err := s.publications.ContentKinds(ctx, p.OrgID, p.ID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the listing's content: %w", err)

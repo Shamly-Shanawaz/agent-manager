@@ -116,6 +116,20 @@ describe("ListingPlansTab", () => {
     ).toHaveAttribute("href", "/mcp/x?tab=subscription-plans");
   });
 
+  it("names the agent, not a server, on an agent's listing", () => {
+    renderTab({
+      options: [],
+      onChange: vi.fn(),
+      serverPlansHref: "/agents/planner/plans",
+      itemNoun: "agent",
+    });
+    expect(screen.getByText("This agent offers no subscription plans")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the agent's plans" })).toHaveAttribute(
+      "href",
+      "/agents/planner/plans",
+    );
+  });
+
   it("shows only the listing's plans when read only", () => {
     renderTab({ selected: ["silver"] });
     expect(

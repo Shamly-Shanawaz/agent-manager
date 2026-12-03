@@ -139,6 +139,8 @@ func activatePublishing(rt modkit.Runtime) error {
 			return modkit.Lookup[agentcatalogv1.Catalog](rt, agentcatalogv1.ID)
 		},
 		registry, client, rt.Logger())
+	// Agent listings offer the plans the agent offers, from the same plans as MCP proxies' listings.
+	agents.(*agentPublishingService).SetPlans((&planService{db: rt.DB, log: rt.Logger(), now: time.Now}).listingPlans)
 	// A deleted agent's drafts and listing records go (as Platform API, the portal is not called).
 	rt.Subscribe(modkit.EventAgentDeleted, func(ctx context.Context, e modkit.Event) error {
 		var d struct {

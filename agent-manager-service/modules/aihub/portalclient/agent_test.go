@@ -166,3 +166,16 @@ func TestAgentListingsShareTheGenericCalls(t *testing.T) {
 		"PUT /api-portal/api/v0.9/agents/finance-triage/assets",
 	}, paths)
 }
+
+// A listing that offers plans names them by handle, as an MCP server's listing does; the portal must have each.
+func TestAgentDocumentNamesTheListingsPlans(t *testing.T) {
+	l := AgentListing{Listing: Listing{Handle: "a", ProductionURL: "https://gw/a", SubscriptionPlans: []string{"gold", "silver"}}}
+	doc, err := agentDocument(l)
+	require.NoError(t, err)
+	var parsed struct {
+		Spec map[string]any `yaml:"spec"`
+	}
+	require.NoError(t, yaml.Unmarshal(doc, &parsed))
+	assert.Equal(t, []any{"gold", "silver"}, parsed.Spec["subscriptionPlans"])
+	assert.Equal(t, []any{"API"}, parsed.Spec["types"], "the portal takes plans only on an API agent")
+}

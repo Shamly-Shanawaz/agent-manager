@@ -42,18 +42,20 @@ type AgentPublicationDraftResponse struct {
 	Owners          ListingOwners    `json:"owners"`
 	Card            AgentCardSummary `json:"card"`
 	// The gateway now serves a different card than the draft holds; save with refreshCard to take it.
-	CardChanged    bool      `json:"cardChanged"`
-	HasThumbnail   bool      `json:"hasThumbnail"`
-	HasLandingPage bool      `json:"hasLandingPage"`
-	UpdatedBy      string    `json:"updatedBy"`
-	UpdatedAt      time.Time `json:"updatedAt"`
+	CardChanged    bool `json:"cardChanged"`
+	HasThumbnail   bool `json:"hasThumbnail"`
+	HasLandingPage bool `json:"hasLandingPage"`
+	// The subscription plans the listing offers.
+	SubscriptionPlans []ListingPlan `json:"subscriptionPlans"`
+	UpdatedBy         string        `json:"updatedBy"`
+	UpdatedAt         time.Time     `json:"updatedAt"`
 }
 
 // NewAgentPublicationDraftResponse instantiates a new AgentPublicationDraftResponse object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewAgentPublicationDraftResponse(portalHandle string, projectName string, agentName string, portalRef string, displayName string, version string, description string, endpointUrl string, productionUrl string, sandboxUrl string, cardUrl string, agentVisibility string, tags []string, labels []string, owners ListingOwners, card AgentCardSummary, cardChanged bool, hasThumbnail bool, hasLandingPage bool, updatedBy string, updatedAt time.Time) *AgentPublicationDraftResponse {
+func NewAgentPublicationDraftResponse(portalHandle string, projectName string, agentName string, portalRef string, displayName string, version string, description string, endpointUrl string, productionUrl string, sandboxUrl string, cardUrl string, agentVisibility string, tags []string, labels []string, owners ListingOwners, card AgentCardSummary, cardChanged bool, hasThumbnail bool, hasLandingPage bool, subscriptionPlans []ListingPlan, updatedBy string, updatedAt time.Time) *AgentPublicationDraftResponse {
 	this := AgentPublicationDraftResponse{}
 	this.PortalHandle = portalHandle
 	this.ProjectName = projectName
@@ -74,6 +76,7 @@ func NewAgentPublicationDraftResponse(portalHandle string, projectName string, a
 	this.CardChanged = cardChanged
 	this.HasThumbnail = hasThumbnail
 	this.HasLandingPage = hasLandingPage
+	this.SubscriptionPlans = subscriptionPlans
 	this.UpdatedBy = updatedBy
 	this.UpdatedAt = updatedAt
 	return &this
@@ -543,6 +546,30 @@ func (o *AgentPublicationDraftResponse) SetHasLandingPage(v bool) {
 	o.HasLandingPage = v
 }
 
+// GetSubscriptionPlans returns the SubscriptionPlans field value
+func (o *AgentPublicationDraftResponse) GetSubscriptionPlans() []ListingPlan {
+	if o == nil {
+		var ret []ListingPlan
+		return ret
+	}
+
+	return o.SubscriptionPlans
+}
+
+// GetSubscriptionPlansOk returns a tuple with the SubscriptionPlans field value
+// and a boolean to check if the value has been set.
+func (o *AgentPublicationDraftResponse) GetSubscriptionPlansOk() ([]ListingPlan, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.SubscriptionPlans, true
+}
+
+// SetSubscriptionPlans sets field value
+func (o *AgentPublicationDraftResponse) SetSubscriptionPlans(v []ListingPlan) {
+	o.SubscriptionPlans = v
+}
+
 // GetUpdatedBy returns the UpdatedBy field value
 func (o *AgentPublicationDraftResponse) GetUpdatedBy() string {
 	if o == nil {
@@ -620,6 +647,7 @@ func (o AgentPublicationDraftResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize["cardChanged"] = o.CardChanged
 	toSerialize["hasThumbnail"] = o.HasThumbnail
 	toSerialize["hasLandingPage"] = o.HasLandingPage
+	toSerialize["subscriptionPlans"] = o.SubscriptionPlans
 	toSerialize["updatedBy"] = o.UpdatedBy
 	toSerialize["updatedAt"] = o.UpdatedAt
 	return toSerialize, nil

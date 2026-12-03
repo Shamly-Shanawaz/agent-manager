@@ -18,7 +18,7 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Alert, Button, Skeleton, Stack, Tab, Tabs } from "@wso2/oxygen-ui";
-import { CreditCard, ExternalLink, SearchX, Network } from "@wso2/oxygen-ui-icons-react";
+import { ExternalLink, SearchX, Network } from "@wso2/oxygen-ui-icons-react";
 import { generatePath, Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -44,6 +44,8 @@ import {
   useGetAgentListingThumbnail,
   useGetAgentPublication,
   useGetAgentPublicationDraft,
+  useGetAgentSubscriptionPlans,
+  useListSubscriptionPlans,
   useGetAPIPortal,
   usePublishAgent,
   useSaveAgentDraftContent,
@@ -53,7 +55,12 @@ import {
 import { useFeatureAccess } from "@agent-management-platform/feature-management";
 import { absoluteRouteMap } from "@agent-management-platform/types";
 import {
+  blockingPlans,
+  defaultListingPlans,
   landingPageTooLarge,
+  listingPlanOptions,
+  MAX_LISTING_PLANS,
+  samePlanIds,
   listingBanner,
   MAX_DESCRIPTION,
   MAX_DISPLAY_NAME,
@@ -70,7 +77,7 @@ import {
   type ListingDetailsErrors,
 } from "../MCPProxyListingPage/subComponents/ListingDetailsTab";
 import { ListingLandingPageTab } from "../MCPProxyListingPage/subComponents/ListingLandingPageTab";
-import { NotAvailableTab } from "../MCPProxyListingPage/subComponents/NotAvailableTab";
+import { ListingPlansTab } from "../MCPProxyListingPage/subComponents/ListingPlansTab";
 import {
   DraftActionsBar,
   PublishedActionsBar,
@@ -94,6 +101,7 @@ const EMPTY_DETAILS: ListingDetails = {
 };
 const noop = () => undefined;
 const NO_THUMBNAIL = "none";
+const NO_PLANS: string[] = [];
 const UNSAVED_LOST = " Your unsaved changes on this page will be lost.";
 
 function validate(details: ListingDetails): ListingDetailsErrors {
@@ -136,7 +144,16 @@ export function AgentListingPage() {
   const agentParams = { orgName: orgId, projName: projectId, agentName: agentId };
   const agentNode = absoluteRouteMap.children.org.children.projects.children.agents;
   const backHref = useReturnTo(generatePath(agentNode.path, { orgId, projectId, agentId }));
+  // The agent's own Plans tab, where it offers plans (in the default environment, which Lite
+  // routes it through).
+  const agentPlansHref = generatePath(agentNode.children.environment.children.plans.path, {
+    orgId,
+    projectId,
+    agentId,
+    envId: "default",
+  });
   const canPublish = useFeatureAccess("api_portal_publish");
+  const canReadPlans = useFeatureAccess("subscription_plan_read");
 
   const portalQuery = useGetAPIPortal({ orgName: orgId, portalHandle });
   const agentQuery = useGetAgent(agentParams);
@@ -144,6 +161,13 @@ export function AgentListingPage() {
   const envId = "default";
   const proxyQuery = useGetA2AProxy({ ...agentParams, envId });
   const cardQuery = useGetAgentCard({ ...agentParams, envId }, { poll: false });
+  // The plans the agent offers (its Plans tab), and the organization's plans to name and check
+  // them.
+  const offeredQuery = useGetAgentSubscriptionPlans(agentParams);
+  const plansQuery = useListSubscriptionPlans(
+    { orgName: canReadPlans ? orgId : undefined },
+    { limit: 100 },
+  );
   const draftQuery = useGetAgentPublicationDraft(params);
   const liveQuery = useGetAgentPublication(params);
   const draft = draftQuery.data ?? null;
@@ -214,7 +238,12 @@ export function AgentListingPage() {
     contentReady &&
     cardSettled &&
     // A new listing starts from the gateway URL, so wait for the routing.
-    (!!draft || !!live || !proxyQuery.isLoading);
+    (!!draft || !!live || !proxyQuery.isLoading) &&
+    // ...and with the agent's active plans, so wait for those too.
+    (!!draft ||
+      !!live ||
+      ((!offeredQuery.isLoading || offeredQuery.isError) &&
+        (!canReadPlans || plansQuery.isSuccess || plansQuery.isError)));
 
   const gatewayCard = cardQuery.data?.card;
   const newListingGatewayUrl =
@@ -260,7 +289,19 @@ export function AgentListingPage() {
       ? (livePageQuery.data ?? "")
       : "";
 
+  const orgPlans = useMemo(() => plansQuery.data?.list ?? [], [plansQuery.data]);
+  const offeredPlans = offeredQuery.data?.subscriptionPlans ?? NO_PLANS;
+  // The plans saved: the draft's, else the live listing's, else what a new draft starts with.
+  const baselinePlans = useMemo<string[]>(
+    () =>
+      source
+        ? (source.subscriptionPlans ?? []).map((p) => p.id)
+        : defaultListingPlans(orgPlans, offeredPlans),
+    [source, orgPlans, offeredPlans],
+  );
+
   const [details, setDetails] = useState<ListingDetails>(EMPTY_DETAILS);
+  const [plans, setPlans] = useState<string[]>(NO_PLANS);
   const [thumbnail, setThumbnail] = useState<Blob | null>(null);
   const [thumbnailToken, setThumbnailToken] = useState(NO_THUMBNAIL);
   const [thumbnailName, setThumbnailName] = useState("thumbnail");
@@ -318,6 +359,7 @@ export function AgentListingPage() {
     setThumbnailToken(baselineThumbnailToken);
     setThumbnailError(undefined);
     setLandingPage(baselineLandingPage);
+    setPlans(baselinePlans);
     setTakeCurrentCard(false);
     // Only a new saved state refills the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -329,6 +371,7 @@ export function AgentListingPage() {
       !sameDetails(details, baselineDetails) ||
       thumbnailToken !== baselineThumbnailToken ||
       landingPage.trim() !== baselineLandingPage.trim() ||
+      !samePlanIds(plans, baselinePlans) ||
       takeCurrentCard;
   }
   const isDirty = shown && lastDirty.current;
@@ -338,6 +381,9 @@ export function AgentListingPage() {
   const landingPageError = landingPageTooLarge(landingPage)
     ? "The landing page can be at most 1 MB."
     : undefined;
+  const planOptions = listingPlanOptions(orgPlans, offeredPlans, plans, source?.subscriptionPlans);
+  // Plans publishing would refuse (deprecated, inactive, gone, no longer offered by the agent).
+  const plansBlocking = canReadPlans && blockingPlans(planOptions, plans).length > 0;
   const proxy = proxyQuery.data;
   const served = !!proxy && proxy.status === "DEPLOYED";
   const portalActive = portal?.status === "active";
@@ -370,6 +416,7 @@ export function AgentListingPage() {
         labels: source?.labels ?? [],
         owners: source?.owners ?? {},
         refreshCard: takeCurrentCard,
+        subscriptionPlanIds: plans,
       },
     });
     const thumbnailChange =
@@ -400,7 +447,9 @@ export function AgentListingPage() {
         ? "details"
         : landingPageError
           ? "landing"
-          : undefined;
+          : plans.length > MAX_LISTING_PLANS || plansBlocking
+            ? "plans"
+            : undefined;
     if (!where) return false;
     setView("draft");
     setTab(where);
@@ -656,13 +705,31 @@ export function AgentListingPage() {
                 disabled={!editable}
               />
             )}
-            {tab === "plans" && (
-              <NotAvailableTab
-                icon={CreditCard}
-                feature="Subscription plans"
-                description="Agent listings can't offer subscription plans from the AI Control Plane yet. The agent is listed for developers to find and call through the gateway."
-              />
-            )}
+            {tab === "plans" &&
+              (showingPublished && live ? (
+                <ListingPlansTab
+                  options={listingPlanOptions(
+                    orgPlans,
+                    offeredPlans,
+                    live.subscriptionPlans.map((p) => p.id),
+                    live.subscriptionPlans,
+                  )}
+                  selected={live.subscriptionPlans.map((p) => p.id)}
+                  plansUnreadable={!canReadPlans}
+                  itemNoun="agent"
+                />
+              ) : (
+                <ListingPlansTab
+                  options={planOptions}
+                  selected={plans}
+                  onChange={canPublish ? setPlans : undefined}
+                  disabled={!editable}
+                  loading={canReadPlans && plansQuery.isLoading}
+                  serverPlansHref={agentPlansHref}
+                  plansUnreadable={!canReadPlans}
+                  itemNoun="agent"
+                />
+              ))}
             {tab === "landing" &&
               (showingPublished ? (
                 <ListingLandingPageTab key="published" value={publishedPage} disabled itemNoun="agent" partNoun="skill" />
