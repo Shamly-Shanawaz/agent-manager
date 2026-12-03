@@ -41,7 +41,6 @@ func TestWriteAPIPortalError(t *testing.T) {
 		{ErrPortalHandleTaken, http.StatusConflict, CodePortalHandleTaken},
 		{fmt.Errorf("%w: remove subscriptions", ErrPortalRejected), http.StatusConflict, CodePortalRejected},
 		{ErrDraftChanged, http.StatusConflict, CodeDraftChanged},
-		{ErrMCPProxyNotDeployed, http.StatusConflict, CodeMCPProxyNotDeployed},
 		{ErrDefinitionTooLarge, http.StatusRequestEntityTooLarge, CodeDefinitionTooLarge},
 		{fmt.Errorf("%w: no name", ErrDefinitionInvalid), http.StatusBadRequest, CodeDefinitionInvalid},
 		{fmt.Errorf("%w: bad handle", httpx.ErrInvalidInput), http.StatusBadRequest, httpx.ErrCodeInvalidInput},

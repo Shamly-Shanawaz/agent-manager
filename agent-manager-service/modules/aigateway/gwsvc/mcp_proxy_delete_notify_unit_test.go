@@ -96,3 +96,24 @@ func TestMCPCatalogDescribe(t *testing.T) {
 	_, err = NewMCPCatalog(nil).Describe(context.Background(), "org", "org-mcp")
 	assert.Error(t, err)
 }
+
+// A proxy not deployed is still described, without a URL but with the
+// capabilities stored when it was added, so it can be listed on a portal.
+func TestMCPCatalogDescribesAProxyNotDeployed(t *testing.T) {
+	tools := []map[string]interface{}{{"name": "read_wiki"}, {"name": "ask"}}
+	proxy := orgPickerOrgProxy()
+	proxy.Endpoints = []gwmodels.MCPProxyEndpoint{
+		{UUID: uuid.New(), Handle: "empty", Configuration: gwmodels.MCPEndpointConfig{
+			Capabilities: &gwmodels.MCPProxyCapabilities{},
+		}},
+		{UUID: uuid.New(), Handle: "primary", Configuration: gwmodels.MCPEndpointConfig{
+			Capabilities: &gwmodels.MCPProxyCapabilities{Tools: &tools},
+		}},
+	}
+	got, err := NewMCPCatalog(orgPickerSvc(nil, proxy)).Describe(context.Background(), "org", "org-mcp")
+	assert.ErrorIs(t, err, mcpcatalogv1.ErrNotDeployed)
+	require.NotNil(t, got)
+	assert.Empty(t, got.URL)
+	assert.Equal(t, []map[string]any{{"name": "read_wiki"}, {"name": "ask"}}, got.Tools,
+		"the first endpoint that lists capabilities")
+}

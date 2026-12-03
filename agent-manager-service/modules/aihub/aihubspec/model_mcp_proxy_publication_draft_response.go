@@ -25,7 +25,7 @@ type MCPProxyPublicationDraftResponse struct {
 	DisplayName  string `json:"displayName"`
 	Version      string `json:"version"`
 	Description  string `json:"description"`
-	// The gateway URL the proxy is served on now, offered as the production URL.
+	// The gateway URL the proxy is served on now, offered as the production URL; empty while it is not deployed.
 	EndpointUrl string `json:"endpointUrl"`
 	// The production URL the listing shows, as saved; empty for none.
 	ProductionUrl string `json:"productionUrl"`

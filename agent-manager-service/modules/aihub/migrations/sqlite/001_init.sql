@@ -112,6 +112,7 @@ CREATE TABLE mod_ai_hub_publications (
     endpoint_url TEXT NOT NULL,
     production_url TEXT,
     sandbox_url TEXT,
+    card_url TEXT,
     definition TEXT,
     agent_visibility TEXT NOT NULL,
     tags TEXT,

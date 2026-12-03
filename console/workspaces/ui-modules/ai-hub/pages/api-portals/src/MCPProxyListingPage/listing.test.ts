@@ -17,10 +17,11 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { SubscriptionPlan } from "@agent-management-platform/types";
+import type { MCPProxy, SubscriptionPlan } from "@agent-management-platform/types";
 import {
   blockingPlans,
   defaultListingPlans,
+  definitionFromProxy,
   listingBanner,
   listingPlanOptions,
   MAX_AGENT_URL,
@@ -184,3 +185,24 @@ describe("API Control Plane parity helpers", () => {
   });
 });
 
+describe("definitionFromProxy", () => {
+  const tools = [{ name: "read_wiki" }, { name: "ask" }];
+  it("takes the deployed endpoint's capabilities", () => {
+    const proxy = {
+      endpoints: [
+        { capabilities: { tools: [{ name: "other" }] }, environments: [] },
+        { capabilities: { tools }, environments: [{ deploymentStatus: "Deployed", gatewayId: "gw" }] },
+      ],
+    } as unknown as MCPProxy;
+    expect(definitionFromProxy(proxy).tools).toEqual(tools);
+  });
+  it("takes the stored capabilities while the server is not deployed", () => {
+    const proxy = {
+      endpoints: [
+        { capabilities: { tools: [] }, environments: [] },
+        { capabilities: { tools }, environments: [{ deploymentStatus: "NotDeployed" }] },
+      ],
+    } as unknown as MCPProxy;
+    expect(definitionFromProxy(proxy)).toEqual({ tools, resources: [], prompts: [] });
+  });
+});

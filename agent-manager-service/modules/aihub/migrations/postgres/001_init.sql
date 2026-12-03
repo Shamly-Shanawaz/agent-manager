@@ -112,6 +112,7 @@ CREATE TABLE mod_ai_hub_publications (
     endpoint_url VARCHAR(2048) NOT NULL,
     production_url VARCHAR(2048),
     sandbox_url VARCHAR(2048),
+    card_url VARCHAR(2048),
     definition TEXT,
     agent_visibility VARCHAR(10) NOT NULL,
     tags JSONB,

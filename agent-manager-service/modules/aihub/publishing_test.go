@@ -150,6 +150,37 @@ func TestSaveDraftCreatesFromProxy(t *testing.T) {
 	assert.Empty(t, l.ViewURL, "a draft has no page on the portal")
 }
 
+// As on the API Control Plane, a proxy not deployed can be listed: it has no
+// gateway URL, so the listing starts without a production URL, and its tools
+// are the ones stored when it was added.
+func TestSaveDraftOfAProxyNotDeployed(t *testing.T) {
+	f := newFixture(t)
+	f.catalog.proxy.URL = ""
+	f.catalog.err = mcpcatalogv1.ErrNotDeployed
+	var saved *Publication
+	f.pubs.GetFunc = notFound
+	f.pubs.CreateDraftFunc = func(_ context.Context, p *Publication) error {
+		saved = p
+		return nil
+	}
+	_, err := f.service().SaveDraft(context.Background(), testPortalOU, "partners", "deepwiki",
+		DraftInput{DisplayName: "DeepWiki", Version: "v1"})
+	require.NoError(t, err)
+	require.NotNil(t, saved)
+	assert.Empty(t, saved.EndpointURL)
+	assert.Nil(t, saved.ProductionURL, "no gateway URL to start the production URL with")
+	assert.JSONEq(t, twoTools, *saved.Definition)
+
+	t.Run("with a production URL set", func(t *testing.T) {
+		saved = nil
+		_, err := f.service().SaveDraft(context.Background(), testPortalOU, "partners", "deepwiki",
+			DraftInput{DisplayName: "DeepWiki", Version: "v1", ProductionURL: "https://mcp.example.com/deepwiki"})
+		require.NoError(t, err)
+		require.NotNil(t, saved)
+		assert.Equal(t, "https://mcp.example.com/deepwiki", *saved.ProductionURL)
+	})
+}
+
 func TestSaveDraftKeepsDefinitionUnlessRefreshed(t *testing.T) {
 	f := newFixture(t)
 	custom := `{"tools":[{"name":"only_this"}],"resources":[],"prompts":[]}`
@@ -178,10 +209,6 @@ func TestSaveDraftRefusals(t *testing.T) {
 		want  error
 	}{
 		"missing version": {in: DraftInput{DisplayName: "D"}, want: httpx.ErrInvalidInput},
-		"not deployed": {
-			setup: func(f *fixture) { f.catalog.err = mcpcatalogv1.ErrNotDeployed },
-			in:    DraftInput{DisplayName: "D", Version: "v1"}, want: ErrMCPProxyNotDeployed,
-		},
 		"project proxy": {
 			setup: func(f *fixture) { f.catalog.proxy, f.catalog.err = nil, mcpcatalogv1.ErrProjectOwned },
 			in:    DraftInput{DisplayName: "D", Version: "v1"}, want: httpx.ErrInvalidInput,

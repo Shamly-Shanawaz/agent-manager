@@ -145,9 +145,10 @@ func TestAgentCatalogDescribe(t *testing.T) {
 		}
 	})
 
-	t.Run("an agent without an A2A proxy is not exposed", func(t *testing.T) {
+	t.Run("an agent with neither an A2A proxy nor a card URL is not exposed", func(t *testing.T) {
 		f := exposedAgentFixture()
 		f.proxyErr = gwrepo.ErrA2AProxyNotFound
+		f.cardErr = gwrepo.ErrA2AAgentCardNotFound
 		got, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "triage")
 		if !errors.Is(err, agentcatalogv1.ErrNotExposed) {
 			t.Fatalf("err = %v, want ErrNotExposed", err)
@@ -192,6 +193,66 @@ func TestAgentCatalogDescribe(t *testing.T) {
 			{"url":"https://gw.example.com/triage"},{"url":"https://agent.internal/triage"}]}`)}
 		if _, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "triage"); !errors.Is(err, agentcatalogv1.ErrCardNotReady) {
 			t.Fatalf("err = %v, want ErrCardNotReady", err)
+		}
+	})
+
+	// Not routed through the gateway: described from the card fetched from the
+	// agent's registered card URL, so it can still be listed (the gateway is
+	// preferred, not required).
+	directFixture := func(card string) agentCatalogFixture {
+		f := exposedAgentFixture()
+		f.proxyErr = gwrepo.ErrA2AProxyNotFound
+		f.card = &gwmodels.A2AAgentCard{
+			Source: gwmodels.A2AAgentCardSourceExternal, SourceURL: "https://agent.example.com/.well-known/agent-card.json",
+			Card: json.RawMessage(card), CardHash: "h2",
+		}
+		return f
+	}
+	const ownCard = `{"name":"Invoice Triage","supportedInterfaces":[{"url":"https://agent.example.com/a2a","protocolBinding":"JSONRPC"}]}`
+
+	t.Run("an agent without an A2A proxy, from its own card", func(t *testing.T) {
+		got, err := directFixture(ownCard).catalog().Describe(ctx, catalogTestOrg, "finance", "triage")
+		if err != nil {
+			t.Fatalf("Describe: %v", err)
+		}
+		if !got.Direct {
+			t.Error("want Direct")
+		}
+		if got.URL != "https://agent.example.com/a2a" {
+			t.Errorf("URL = %q, want the first interface of the agent's card", got.URL)
+		}
+		if got.CardURL != "https://agent.example.com/.well-known/agent-card.json" {
+			t.Errorf("CardURL = %q, want the registered card URL", got.CardURL)
+		}
+		if string(got.Card) != ownCard || got.CardHash != "h2" {
+			t.Errorf("card not returned as stored: %s %q", got.Card, got.CardHash)
+		}
+	})
+
+	t.Run("an agent without an A2A proxy whose card is not fetched yet", func(t *testing.T) {
+		got, err := directFixture("").catalog().Describe(ctx, catalogTestOrg, "finance", "triage")
+		if !errors.Is(err, agentcatalogv1.ErrCardNotReady) {
+			t.Fatalf("err = %v, want ErrCardNotReady", err)
+		}
+		if got == nil || !got.Direct || got.CardURL == "" || got.Card != nil {
+			t.Errorf("want the card URL without a card, got %+v", got)
+		}
+	})
+
+	t.Run("an agent without an A2A proxy still holding the gateway's card", func(t *testing.T) {
+		if _, err := directFixture(gatewayCard).catalog().Describe(ctx, catalogTestOrg, "finance", "triage"); !errors.Is(err, agentcatalogv1.ErrCardNotReady) {
+			t.Fatalf("err = %v, want ErrCardNotReady", err)
+		}
+	})
+
+	t.Run("an A2A 0.x card names its endpoint in url", func(t *testing.T) {
+		got, err := directFixture(`{"name":"Invoice Triage","url":"https://agent.example.com/v0"}`).catalog().
+			Describe(ctx, catalogTestOrg, "finance", "triage")
+		if err != nil {
+			t.Fatalf("Describe: %v", err)
+		}
+		if got.URL != "https://agent.example.com/v0" {
+			t.Errorf("URL = %q", got.URL)
 		}
 	})
 }

@@ -76,11 +76,11 @@ type AgentListing struct {
 	Publication *Publication
 	Portal      *Portal
 	Agent       AgentRef
-	// CardURL is where the gateway serves the agent's card.
+	// CardURL is where A2A clients read the listing's card (the gateway's, or the agent's own).
 	CardURL string
 	Card    AgentCardInfo
-	// CardChanged is true for a draft whose card differs from the one the
-	// gateway serves now.
+	// CardChanged is true for a draft whose card differs from the one the agent
+	// is read with now (through the gateway, or directly).
 	CardChanged bool
 	// ViewURL is the listing's page on the portal; set for a live listing.
 	ViewURL        string
@@ -94,12 +94,13 @@ type AgentListing struct {
 // portals, as PublishingService does MCP proxies: a listing is drafted, then
 // published; a live listing can be deprecated or taken down again, and is
 // then kept as a draft. The portal gets a kind: Agent document and the Agent
-// Card as the gateway serves it, so a listing never shows the agent's own
-// address.
+// Card: as the gateway serves it when the gateway serves the agent, else as
+// the agent serves it at its registered card URL (the gateway is preferred,
+// not required, as on the API Control Plane).
 type AgentPublishingService interface {
 	GetDraft(ctx context.Context, orgID, portalHandle string, agent AgentRef) (*AgentListing, error)
 	// SaveDraft creates or replaces the draft. in.RefreshDefinition takes the
-	// card the gateway serves now into an existing draft.
+	// card the agent is read with now (through the gateway, or directly) into an existing draft.
 	SaveDraft(ctx context.Context, orgID, portalHandle string, agent AgentRef, in DraftInput) (*AgentListing, error)
 	GetDraftCard(ctx context.Context, orgID, portalHandle string, agent AgentRef) (json.RawMessage, error)
 	GetPublication(ctx context.Context, orgID, portalHandle string, agent AgentRef) (*AgentListing, error)
@@ -186,9 +187,9 @@ func (s *agentPublishingService) SaveDraft(
 		return nil, err
 	}
 	cardReady := err == nil
-	if len(agent.URL)+len(agentCardPath) > maxAgentURL {
-		return nil, fmt.Errorf("%w: the agent's gateway URL is longer than the portal takes (%d characters)",
-			httpx.ErrInvalidInput, maxAgentURL-len(agentCardPath))
+	if len(agent.URL) > maxAgentURL || len(agent.CardURL) > maxAgentURL {
+		return nil, fmt.Errorf("%w: the agent's URL or card URL is longer than the portal takes (%d characters)",
+			httpx.ErrInvalidInput, maxAgentURL)
 	}
 	for name, u := range map[string]*string{"productionUrl": details.productionURL, "sandboxUrl": details.sandboxURL} {
 		if u != nil && len(*u) > maxAgentURL {
@@ -227,6 +228,7 @@ func (s *agentPublishingService) SaveDraft(
 			return nil, herr
 		}
 		card := string(agent.Card)
+		cardURL := agent.CardURL
 		draft := &Publication{
 			OrgID:       orgID,
 			PortalID:    portal.ID,
@@ -239,6 +241,7 @@ func (s *agentPublishingService) SaveDraft(
 			Description: desc,
 			EndpointURL: agent.URL,
 			Definition:  &card,
+			CardURL:     &cardURL,
 			CreatedBy:   actor,
 			UpdatedBy:   actor,
 
@@ -260,8 +263,9 @@ func (s *agentPublishingService) SaveDraft(
 	existing.SubscriptionPlans = plans
 	details.applyTo(existing)
 	if needCard {
-		card := string(agent.Card)
-		existing.Definition = &card
+		// The card and the URL it is read at go together: the gateway's, or the agent's own.
+		card, cardURL := string(agent.Card), agent.CardURL
+		existing.Definition, existing.CardURL = &card, &cardURL
 	}
 	if err := s.publications.UpdateDraft(ctx, existing, readAt); err != nil {
 		switch {
@@ -528,9 +532,9 @@ func (s *agentPublishingService) AgentDeleted(ctx context.Context, orgID, agentI
 	return nil
 }
 
-// describeAgent reads an agent from the catalog. An agent the gateway does
-// not serve, or whose gateway card is not fetched yet, comes back with
-// ErrAgentNotExposed or ErrAgentCardNotReady and what is known of it.
+// describeAgent reads an agent from the catalog. An agent with neither an A2A
+// proxy nor a registered card URL, or whose card is not fetched yet, comes back
+// with ErrAgentNotExposed or ErrAgentCardNotReady and what is known of it.
 func (s *agentPublishingService) describeAgent(ctx context.Context, orgID string, ref AgentRef) (*describedAgent, error) {
 	if s.agents == nil {
 		return nil, ErrAgentCatalogUnavailable
@@ -564,8 +568,8 @@ func (s *agentPublishingService) describeAgent(ctx context.Context, orgID string
 }
 
 // loadAgent resolves the portal and the agent a call is about. forWrite
-// refuses portals that cannot be published to and agents the gateway does not
-// serve; a card not fetched yet is returned as ErrAgentCardNotReady with the
+// refuses portals that cannot be published to and agents with no card to
+// list; a card not fetched yet is returned as ErrAgentCardNotReady with the
 // portal and agent, for the caller to decide. Reading and taking a listing
 // down work whatever the agent's state.
 func (s *agentPublishingService) loadAgent(
@@ -686,6 +690,9 @@ func agentHandle(project, name string) (string, error) {
 }
 
 func agentCardURL(p *Publication) string {
+	if p.CardURL != nil {
+		return *p.CardURL
+	}
 	if p.EndpointURL == "" {
 		return ""
 	}

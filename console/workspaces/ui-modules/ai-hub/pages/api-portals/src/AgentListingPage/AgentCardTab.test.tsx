@@ -110,4 +110,11 @@ describe("AgentCardTab", () => {
     expect(screen.getByText("Unnamed agent")).toBeInTheDocument();
     expect(screen.getByText("The card lists no skills.")).toBeInTheDocument();
   });
+
+  it("says an agent not routed through the gateway is reached at its own URLs", () => {
+    render(<AgentCardTab {...base} source="gateway" direct cardUrl="https://agent.example/.well-known/agent-card.json" />);
+    expect(screen.getByText(/The Agent Card the agent serves now\./)).toBeInTheDocument();
+    expect(screen.getByText(/isn't routed through the gateway/)).toBeInTheDocument();
+    expect(screen.queryByText(/never at its own address/)).not.toBeInTheDocument();
+  });
 });

@@ -475,11 +475,6 @@ func (s *publishingService) ListForProxy(ctx context.Context, orgID, proxyHandle
 	if err != nil && !errors.Is(err, ErrMCPProxyNotDeployed) {
 		return nil, "", err
 	}
-	if proxy == nil {
-		// Not deployed now: listings made earlier still count. Without the
-		// listing we cannot know the proxy's ID, so there is nothing to show.
-		return []ListingSummary{}, "", nil
-	}
 	gatewayURL := ""
 	if err == nil {
 		gatewayURL = proxy.URL
@@ -539,7 +534,8 @@ func (s *publishingService) MCPProxyDeleted(ctx context.Context, orgID, proxyID 
 }
 
 // describe reads an organization MCP proxy from the catalog. A proxy that is
-// not deployed comes back with ErrMCPProxyNotDeployed and no URL.
+// not deployed comes back with ErrMCPProxyNotDeployed, no URL, and its stored
+// tools, resources and prompts.
 func (s *publishingService) describe(ctx context.Context, orgID, handle string) (*mcpProxy, error) {
 	catalog, ok := s.catalog()
 	if !ok {
@@ -585,8 +581,10 @@ func (s *publishingService) load(
 	}
 	proxy, err := s.describe(ctx, orgID, proxyHandle)
 	if err != nil {
-		// Reading and taking a listing down work whatever the proxy's deployment.
-		if !requireActive && errors.Is(err, ErrMCPProxyNotDeployed) && proxy != nil {
+		// Every operation works whatever the proxy's deployment, as on the API
+		// Control Plane: a proxy not deployed has no gateway URL, so its listing
+		// shows the production URL set on it, or none.
+		if errors.Is(err, ErrMCPProxyNotDeployed) && proxy != nil {
 			return portal, proxy, nil
 		}
 		return nil, nil, err

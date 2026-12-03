@@ -28,13 +28,13 @@ type AgentPublicationDraftResponse struct {
 	DisplayName string `json:"displayName"`
 	Version     string `json:"version"`
 	Description string `json:"description"`
-	// The agent's gateway URL now, offered as the production URL.
+	// The agent's endpoint now, offered as the production URL - its gateway URL, or its own while the gateway does not serve it.
 	EndpointUrl string `json:"endpointUrl"`
 	// The production URL the listing shows, as saved; empty for none.
 	ProductionUrl string `json:"productionUrl"`
 	// The sandbox URL the listing shows; empty for none.
 	SandboxUrl string `json:"sandboxUrl"`
-	// Where the gateway serves the agent's card.
+	// Where A2A clients read the listing's card - at the gateway, or the agent's registered card URL while the gateway does not serve it.
 	CardUrl         string           `json:"cardUrl"`
 	AgentVisibility string           `json:"agentVisibility"`
 	Tags            []string         `json:"tags"`

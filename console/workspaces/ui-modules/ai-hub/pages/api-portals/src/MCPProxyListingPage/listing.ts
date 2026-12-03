@@ -65,11 +65,20 @@ export function servedEndpoint(proxy: MCPProxy | undefined) {
   );
 }
 
-/** What the MCP server serves now, in the listing's shape. */
+/**
+ * What the MCP server offers now, in the listing's shape: its deployed
+ * endpoint's capabilities, or, while it is not deployed, those stored on its
+ * first endpoint that lists any (fetched when it was added), as the service does.
+ */
 export function definitionFromProxy(
   proxy: MCPProxy | undefined,
 ): MCPProxyDefinition {
-  const caps = servedEndpoint(proxy)?.capabilities;
+  const listsAny = (caps: NonNullable<NonNullable<MCPProxy["endpoints"]>[number]["capabilities"]>) =>
+    (caps.tools?.length ?? 0) + (caps.resources?.length ?? 0) + (caps.prompts?.length ?? 0) > 0;
+  const caps =
+    servedEndpoint(proxy)?.capabilities ??
+    proxy?.endpoints?.find((endpoint) => endpoint.capabilities && listsAny(endpoint.capabilities))
+      ?.capabilities;
   return {
     tools: caps?.tools ?? [],
     resources: caps?.resources ?? [],

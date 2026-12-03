@@ -33,29 +33,36 @@ var (
 	ErrNotFound = errors.New("agent not found")
 	// ErrNotA2A means the agent does not serve the A2A protocol.
 	ErrNotA2A = errors.New("agent does not serve A2A")
-	// ErrNotExposed means the gateway does not serve the agent (it has no A2A
-	// proxy), so it has no gateway URL. Describe returns the agent with its
-	// URLs and card left empty.
-	ErrNotExposed = errors.New("agent is not served by a gateway")
-	// ErrCardNotReady means the gateway serves the agent but its Agent Card,
-	// as the gateway serves it, has not been fetched yet. Describe returns the
-	// agent with its URLs set and its card left empty.
-	ErrCardNotReady = errors.New("agent card is not fetched through the gateway yet")
+	// ErrNotExposed means the agent can be read by no one: the gateway does not
+	// serve it (it has no A2A proxy) and it has no Agent Card URL registered.
+	// Describe returns the agent with its URLs and card left empty.
+	ErrNotExposed = errors.New("agent is not served by a gateway and has no card URL")
+	// ErrCardNotReady means the agent's Agent Card has not been fetched yet:
+	// through the gateway when it serves the agent, else from the agent's
+	// registered card URL. Describe returns the agent with its URLs set and its
+	// card left empty.
+	ErrCardNotReady = errors.New("agent card is not fetched yet")
 )
 
-// Agent is an A2A agent as the gateway serves it.
+// Agent is an A2A agent as developers would reach it: through the gateway when
+// the gateway serves it, else directly.
 type Agent struct {
 	// ID is the agent's id; it stays the same for the agent's life.
 	ID          string
 	ProjectName string
 	Name        string
 	DisplayName string
-	// URL is the gateway URL of the agent's A2A endpoint.
+	// Direct is true when the gateway does not serve the agent: URL, CardURL and
+	// Card are then the agent's own.
+	Direct bool
+	// URL is the agent's A2A endpoint: the gateway's, or, when Direct, the first
+	// interface its own card lists (empty if it lists none).
 	URL string
-	// CardURL is where the gateway serves the agent's card.
+	// CardURL is where A2A clients read the card: at the gateway, or, when
+	// Direct, the agent's registered card URL.
 	CardURL string
-	// Card is the Agent Card as the gateway serves it: its interface URLs are
-	// the gateway's, never the agent's own.
+	// Card is the Agent Card as the gateway serves it (its interface URLs are
+	// the gateway's), or, when Direct, as the agent serves it.
 	Card json.RawMessage
 	// CardHash changes whenever the card does.
 	CardHash string

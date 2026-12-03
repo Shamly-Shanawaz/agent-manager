@@ -69,12 +69,13 @@ test.describe('A2A agent listing', () => {
     expect([204, 404], await res.text()).toContain(res.status());
   });
 
-  test('an agent the gateway does not serve cannot be published', async ({ page, api }) => {
-    // The agent's Publish tab says why it can't be published; the cards only open the listing page.
+  test('an agent without a card URL cannot be published', async ({ page, api }) => {
+    // The agent has no card URL registered, so there is no card to list (routing through the
+    // gateway is optional; the card is not). The Publish tab says so; the cards only open the listing page.
     await page.goto(`/org/${orgName}/project/${project}/agents/${agentName}`);
     await page.getByRole('tab', { name: 'Publish' }).click();
     await expect(page).toHaveURL(/\/environment\/[^/]+\/publish$/);
-    await expect(page.getByText('This agent is not routed through the gateway')).toBeVisible();
+    await expect(page.getByText("Register the agent's card URL first")).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to A2A settings' })).toBeVisible();
     // The portals still show under the notice, as on an MCP server's Publish tab.
     await expect(page.getByText(portalName, { exact: true })).toBeVisible();
@@ -85,7 +86,7 @@ test.describe('A2A agent listing', () => {
     await page.goto(
       `/org/${orgName}/api-portals/${portalHandle}/projects/${project}/agents/${agentName}`,
     );
-    await expect(page.getByText('This agent is not routed through the gateway')).toBeVisible();
+    await expect(page.getByText("Register the agent's card URL first")).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeDisabled();
 

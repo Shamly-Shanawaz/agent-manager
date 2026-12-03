@@ -60,6 +60,8 @@ interface ListingDetailsTabProps {
   errors: ListingDetailsErrors;
   /** The gateway URL the item is served on, offered for the production URL, once known. */
   gatewayUrl?: string;
+  /** What the offered URL is, shown beside it: "Gateway", or "Agent" for a direct agent. */
+  gatewayUrlLabel?: string;
   /** The thumbnail shown, or null for none. */
   thumbnail: Blob | null;
   /** Called with a picked image; without it the thumbnail can't be changed. */
@@ -90,6 +92,8 @@ interface UrlFieldProps {
   onChange: (next: string) => void;
   /** The gateway URL to pick; any other URL can be typed. */
   gatewayUrl?: string;
+  /** What gatewayUrl is, shown beside it. */
+  optionLabel?: string;
   placeholder?: string;
   helperText?: string;
   error?: string;
@@ -106,6 +110,7 @@ function UrlField({
   value,
   onChange,
   gatewayUrl,
+  optionLabel = "Gateway",
   placeholder,
   helperText,
   error,
@@ -141,7 +146,7 @@ function UrlField({
               >
                 {url}
               </Typography>
-              <Chip size="small" variant="outlined" label="Gateway" />
+              <Chip size="small" variant="outlined" label={optionLabel} />
             </Stack>
           </Box>
         )}
@@ -170,7 +175,7 @@ function UrlField({
                     {options.length > 0 && (
                       <IconButton
                         size="small"
-                        aria-label={`Show gateway URLs for ${label}`}
+                        aria-label={`Show ${optionLabel.toLowerCase()} URLs for ${label}`}
                         onMouseDown={keepFocus}
                         onClick={() => setOpen((o) => !o)}
                       >
@@ -199,6 +204,7 @@ export function ListingDetailsTab({
   onChange,
   errors,
   gatewayUrl,
+  gatewayUrlLabel,
   thumbnail,
   onThumbnailPick,
   onThumbnailRemove,
@@ -347,6 +353,7 @@ export function ListingDetailsTab({
           value={value.productionUrl}
           onChange={(next) => onChange({ ...value, productionUrl: next })}
           gatewayUrl={gatewayUrl}
+          optionLabel={gatewayUrlLabel}
           placeholder="e.g. https://api.example.com"
           error={errors.productionUrl}
           disabled={disabled}

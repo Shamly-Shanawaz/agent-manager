@@ -155,6 +155,9 @@ tables:
       # Set by the user; NULL production means the gateway URL (endpoint_url).
       - {name: production_url, type: text, size: 2048, nullable: true}
       - {name: sandbox_url, type: text, size: 2048, nullable: true}
+      # Agents: where A2A clients read the listing's card. NULL means endpoint_url's
+      # /.well-known/agent-card.json (the gateway's); set for an agent listed directly.
+      - {name: card_url, type: text, size: 2048, nullable: true}
       - {name: definition, type: longtext, nullable: true}
       # Listing details sent to the portal as Platform API sends them.
       - {name: agent_visibility, type: text, size: 10}

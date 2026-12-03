@@ -57,9 +57,11 @@ func NewAgentCatalog(
 var _ agentcatalogv1.Catalog = (*AgentCatalog)(nil)
 
 // Describe returns the project's A2A agent in the organization's default
-// environment (Lite routes agents there only). An agent without an A2A proxy
-// comes back with agentcatalogv1.ErrNotExposed; one whose gateway card is not
-// fetched yet with agentcatalogv1.ErrCardNotReady.
+// environment (Lite routes agents there only). An agent with an A2A proxy is
+// described as the gateway serves it; one without, from the card fetched from
+// its registered card URL (Direct). An agent with neither comes back with
+// agentcatalogv1.ErrNotExposed; one whose card is not fetched yet with
+// agentcatalogv1.ErrCardNotReady.
 func (c *AgentCatalog) Describe(ctx context.Context, orgID, projectName, agentName string) (*agentcatalogv1.Agent, error) {
 	projectName, agentName = strings.TrimSpace(projectName), strings.TrimSpace(agentName)
 	if projectName == "" || agentName == "" {
@@ -99,7 +101,7 @@ func (c *AgentCatalog) Describe(ctx context.Context, orgID, projectName, agentNa
 	}
 	if _, err := c.proxies.GetByEnvUUID(ctx, orgID, projectName, agentName, envUUID); err != nil {
 		if errors.Is(err, gwrepo.ErrA2AProxyNotFound) {
-			return out, agentcatalogv1.ErrNotExposed
+			return c.describeDirect(ctx, out, orgID, projectName, agentName, env.Name, envUUID)
 		}
 		return nil, fmt.Errorf("failed to read the A2A proxy: %w", err)
 	}
@@ -126,6 +128,62 @@ func (c *AgentCatalog) Describe(ctx context.Context, orgID, projectName, agentNa
 	}
 	out.Card, out.CardHash = card.Card, card.CardHash
 	return out, nil
+}
+
+// describeDirect describes an agent the gateway does not serve from the card the
+// card worker fetched from its registered card URL: the agent's own card, URL
+// and card URL. Without a registered URL it is ErrNotExposed; until a card of
+// the agent's own is stored, ErrCardNotReady.
+func (c *AgentCatalog) describeDirect(
+	ctx context.Context, out *agentcatalogv1.Agent, orgID, projectName, agentName, envName string, envUUID uuid.UUID,
+) (*agentcatalogv1.Agent, error) {
+	card, err := c.cards.Get(ctx, orgID, projectName, agentName, envName)
+	if err != nil {
+		if errors.Is(err, gwrepo.ErrA2AAgentCardNotFound) {
+			return out, agentcatalogv1.ErrNotExposed
+		}
+		return nil, fmt.Errorf("failed to read the agent card: %w", err)
+	}
+	if card.Source != gwmodels.A2AAgentCardSourceExternal || strings.TrimSpace(card.SourceURL) == "" {
+		return out, agentcatalogv1.ErrNotExposed
+	}
+	out.Direct = true
+	out.CardURL = card.SourceURL
+	if len(card.Card) == 0 {
+		return out, agentcatalogv1.ErrCardNotReady
+	}
+	// Still the gateway's copy, kept from before the proxy was removed: the
+	// worker replaces it with the agent's own.
+	gateway, err := findIngressGateway(c.gateways, orgID, envUUID)
+	if err != nil {
+		return nil, err
+	}
+	if gateway != nil && strings.TrimSpace(gateway.Vhost) != "" && cardServedBy(card.Card, agentGatewayURL(gateway, agentName)) {
+		return out, agentcatalogv1.ErrCardNotReady
+	}
+	out.URL = cardEndpoint(card.Card)
+	out.Card, out.CardHash = card.Card, card.CardHash
+	return out, nil
+}
+
+// cardEndpoint is the first A2A endpoint a card lists: its first supported
+// interface (A2A 1.0), else its url (A2A 0.x); empty when it lists none.
+func cardEndpoint(card json.RawMessage) string {
+	var doc struct {
+		URL                 string `json:"url"`
+		SupportedInterfaces []struct {
+			URL string `json:"url"`
+		} `json:"supportedInterfaces"`
+	}
+	if err := json.Unmarshal(card, &doc); err != nil {
+		return ""
+	}
+	for _, iface := range doc.SupportedInterfaces {
+		if u := strings.TrimSpace(iface.URL); u != "" {
+			return u
+		}
+	}
+	return strings.TrimSpace(doc.URL)
 }
 
 // cardServedBy reports whether every interface the card lists is on the

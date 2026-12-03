@@ -18,7 +18,7 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Alert, Button, Skeleton, Stack, Tab, Tabs } from "@wso2/oxygen-ui";
-import { ExternalLink, SearchX, Network } from "@wso2/oxygen-ui-icons-react";
+import { ExternalLink, FileQuestion, SearchX } from "@wso2/oxygen-ui-icons-react";
 import { generatePath, Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -87,7 +87,7 @@ import {
   ListingVersionToggle,
 } from "../MCPProxyListingPage/subComponents/ListingVersion";
 import { AgentCardTab, type AgentCardSource } from "./AgentCardTab";
-import { agentLandingPageFromDetails, draftFromAgentCard } from "./agentListing";
+import { agentLandingPageFromDetails, cardEndpoint, draftFromAgentCard } from "./agentListing";
 
 type TabId = "details" | "card" | "plans" | "landing";
 
@@ -131,7 +131,9 @@ function validate(details: ListingDetails): ListingDetailsErrors {
  * An external A2A agent's listing on one API portal: edit the draft (details,
  * thumbnail, agent visibility, landing page), see the Agent Card it uploads,
  * save, publish; deprecate or unpublish the live listing. Publishing needs the
- * agent to be served by the gateway (an A2A proxy).
+ * agent's Agent Card (a registered card URL, fetched). The gateway is preferred,
+ * not required: an agent not routed through it is listed with its own URL and
+ * card, and a note says what routing would add.
  */
 export function AgentListingPage() {
   const {
@@ -245,9 +247,13 @@ export function AgentListingPage() {
       ((!offeredQuery.isLoading || offeredQuery.isError) &&
         (!canReadPlans || plansQuery.isSuccess || plansQuery.isError)));
 
+  // The agent's stored card: the gateway's when it routes the agent, else the
+  // agent's own, read at its registered card URL (null: none registered).
   const gatewayCard = cardQuery.data?.card;
-  const newListingGatewayUrl =
-    proxyQuery.data?.status === "DEPLOYED" ? (proxyQuery.data.gatewayUrl ?? "") : "";
+  const routed = proxyQuery.data?.status === "DEPLOYED";
+  // Where the agent is reached now: its gateway URL, or its own (its card's first interface).
+  const currentAgentUrl = routed ? (proxyQuery.data?.gatewayUrl ?? "") : (cardEndpoint(gatewayCard) ?? "");
+  const newListingGatewayUrl = currentAgentUrl;
   const baselineDetails = useMemo<ListingDetails>(() => {
     if (source) {
       return {
@@ -264,7 +270,7 @@ export function AgentListingPage() {
       ...fromCard,
       description: fromCard.description ?? "",
       agentVisible: true,
-      // As AI Workspace: the gateway URL, kept as saved; no sandbox.
+      // As AI Workspace: the gateway URL (or the agent's own), kept as saved; no sandbox.
       productionUrl: newListingGatewayUrl,
       sandboxUrl: "",
     };
@@ -386,6 +392,8 @@ export function AgentListingPage() {
   const plansBlocking = canReadPlans && blockingPlans(planOptions, plans).length > 0;
   const proxy = proxyQuery.data;
   const served = !!proxy && proxy.status === "DEPLOYED";
+  // No card URL registered: nothing to list (the backend refuses with AGENT_NOT_EXPOSED).
+  const noCardSource = cardQuery.isSuccess && !cardQuery.data;
   const portalActive = portal?.status === "active";
   const isBusy =
     saveDraft.isPending ||
@@ -396,7 +404,7 @@ export function AgentListingPage() {
     refreshing;
   const deprecated = live?.status === "DEPRECATED";
   // As the API Control Plane: Save draft once there are edits; Publish always (see the MCP page).
-  const canWork = canPublish && ready && served && !isBusy;
+  const canWork = canPublish && ready && !noCardSource && !isBusy;
   const canSaveDraft = canWork && isDirty;
   const canPush = canWork && portalActive;
   const isSaving = saveDraft.isPending || saveContent.isPending;
@@ -555,12 +563,8 @@ export function AgentListingPage() {
     { draftUpdatedAt: draft?.updatedAt, publishedAt: live?.publishedAt, deprecated, isDirty },
     formatRelativeTime,
   );
-  // The gateway URL, offered for the production URL.
-  const gatewayUrl =
-    draft?.endpointUrl ||
-    live?.endpointUrl ||
-    (served ? proxy?.gatewayUrl : undefined) ||
-    undefined;
+  // The URL the agent is reached at now (the gateway's, or its own), offered as production URL.
+  const gatewayUrl = currentAgentUrl || draft?.endpointUrl || live?.endpointUrl || undefined;
   const publishedDetails: ListingDetails | undefined = live
     ? {
         displayName: live.displayName,
@@ -580,7 +584,7 @@ export function AgentListingPage() {
     (showingPublished ? live?.cardUrl : (draft?.cardUrl ?? live?.cardUrl)) ||
     (served && proxy?.gatewayUrl
       ? `${proxy.gatewayUrl.replace(/\/+$/, "")}/.well-known/agent-card.json`
-      : "");
+      : (cardQuery.data?.sourceUrl ?? ""));
 
   return (
     <PageLayout
@@ -605,12 +609,12 @@ export function AgentListingPage() {
       }
     >
       <Stack spacing={3}>
-        {!served && (
+        {noCardSource && (
           <StateNotice
-            icon={Network}
+            icon={FileQuestion}
             tone="warning"
-            title="This agent is not routed through the gateway"
-            description="Portal listings show the agent's gateway URL. Turn on Route through gateway for this environment under Configure → A2A."
+            title="Register the agent's card URL first"
+            description="A listing carries the agent's Agent Card. Add its card URL for this environment under Configure → A2A."
             actions={
               <Button
                 variant="contained"
@@ -621,6 +625,25 @@ export function AgentListingPage() {
               </Button>
             }
           />
+        )}
+        {!noCardSource && !served && proxyQuery.isSuccess && (
+          <Alert
+            severity="info"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                component={Link}
+                to={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
+              >
+                Go to A2A settings
+              </Button>
+            }
+          >
+            This agent isn&apos;t routed through the gateway, so the listing shows the
+            agent&apos;s own URL and card. Route it through the gateway to list the gateway URL
+            and let developers call it with gateway API keys and subscription plans.
+          </Alert>
         )}
         {!portalActive && (
           <Alert severity="warning">
@@ -676,6 +699,7 @@ export function AgentListingPage() {
                   onChange={setDetails}
                   errors={errors}
                   gatewayUrl={gatewayUrl}
+                  gatewayUrlLabel={served ? "Gateway" : "Agent"}
                   itemNoun="agent"
                   namePlaceholder="e.g. Trip planner"
                   thumbnail={thumbnail}
@@ -700,6 +724,7 @@ export function AgentListingPage() {
                 loading={!!cardTabQuery?.isLoading}
                 error={cardTabQuery ? cardTabQuery.error : null}
                 cardUrl={cardUrl}
+                direct={!served}
                 cardChanged={!!draft?.cardChanged}
                 onTakeCurrent={canPublish ? () => setTakeCurrentCard(true) : undefined}
                 disabled={!editable}

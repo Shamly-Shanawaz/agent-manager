@@ -25,6 +25,20 @@ const asString = (v: unknown): string | undefined =>
   typeof v === "string" && v.trim() !== "" ? v.trim() : undefined;
 
 /** The version a listing gets when the agent's card names none. */
+/**
+ * The A2A endpoint an Agent Card lists first: its first supported interface
+ * (A2A 1.0), else its url (A2A 0.x); undefined when it lists none. An agent not
+ * routed through the gateway is listed at this URL, as the backend does.
+ */
+export function cardEndpoint(card: Json | undefined): string | undefined {
+  const interfaces = Array.isArray(card?.supportedInterfaces) ? card.supportedInterfaces : [];
+  for (const iface of interfaces) {
+    const url = typeof iface === "object" && iface !== null ? asString((iface as Json).url) : undefined;
+    if (url?.trim()) return url.trim();
+  }
+  return asString(card?.url)?.trim() || undefined;
+}
+
 export const DEFAULT_AGENT_VERSION = "v1";
 
 /**

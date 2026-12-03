@@ -4719,11 +4719,14 @@ func (r ApiSaveAgentPublicationDraftRequest) Execute() (*AgentPublicationDraftRe
 /*
 SaveAgentPublicationDraft Save the draft listing of an A2A agent for a portal
 
-Creates or replaces the draft. Only an A2A agent the gateway serves
-(one with an A2A proxy) can be listed: the endpoint URL is its
-gateway URL, and a new draft takes the Agent Card as the gateway
-serves it, so the listing never shows the agent's own address. An
-existing draft keeps its card unless refreshCard is set. Every field is
+Creates or replaces the draft. An A2A agent can be listed once its
+Agent Card URL is registered and its card fetched. When the gateway
+serves it (it has an A2A proxy), the endpoint URL is its gateway URL
+and a new draft takes the card as the gateway serves it; otherwise
+both are the agent's own (the card read at its registered card URL,
+the endpoint its card lists). A new draft's production URL starts as
+the endpoint URL. An existing draft keeps its card unless refreshCard
+is set. Every field is
 replaced: omitted tags, labels and owners are cleared.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
@@ -5261,9 +5264,11 @@ func (r ApiSaveMCPProxyPublicationDraftRequest) Execute() (*MCPProxyPublicationD
 /*
 SaveMCPProxyPublicationDraft Save the draft listing of an MCP proxy for a portal
 
-Creates or replaces the draft. The endpoint URL is taken from the
-gateway the proxy is deployed on. A new draft gets the proxy's tools, resources and
-prompts as its definition; an existing draft keeps its definition unless
+Creates or replaces the draft. The proxy need not be deployed, as on the
+API Control Plane: the endpoint URL is the gateway URL it is deployed on,
+empty while it is not, and a new draft's production URL starts as it.
+A new draft gets the proxy's tools, resources and prompts (stored when
+it was added) as its definition; an existing draft keeps its definition unless
 refreshDefinition is set. Every field is replaced: omitted tags, labels
 and owners are cleared. A new draft has no thumbnail or landing page,
 even when the listing is published (as on Platform API): publishing it

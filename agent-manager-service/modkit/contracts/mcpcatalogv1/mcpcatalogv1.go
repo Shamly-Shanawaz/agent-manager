@@ -34,7 +34,8 @@ var (
 	// ErrProjectOwned means the proxy belongs to a project, not to the organization.
 	ErrProjectOwned = errors.New("MCP proxy belongs to a project")
 	// ErrNotDeployed means the proxy is not deployed to a gateway, so it has no URL.
-	// Describe returns it with the proxy, its URL and capabilities left empty.
+	// Describe returns it with the proxy, its URL left empty and its capabilities
+	// as stored (those of its first endpoint that lists any).
 	ErrNotDeployed = errors.New("MCP proxy is not deployed to a gateway")
 )
 
@@ -48,7 +49,8 @@ type Proxy struct {
 	Description string
 	// URL is the public URL the gateway serves the proxy on.
 	URL string
-	// Tools, Resources and Prompts are the capabilities of the deployed endpoint.
+	// Tools, Resources and Prompts are the capabilities of the deployed endpoint;
+	// of the first endpoint that lists any while the proxy is not deployed.
 	Tools     []map[string]any
 	Resources []map[string]any
 	Prompts   []map[string]any

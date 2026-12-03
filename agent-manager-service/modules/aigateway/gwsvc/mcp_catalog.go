@@ -39,7 +39,8 @@ func NewMCPCatalog(proxies *MCPProxyService) *MCPCatalog { return &MCPCatalog{pr
 var _ mcpcatalogv1.Catalog = (*MCPCatalog)(nil)
 
 // Describe returns the organization MCP proxy with the handle. A proxy that is
-// not deployed is returned with mcpcatalogv1.ErrNotDeployed and no URL.
+// not deployed is returned with mcpcatalogv1.ErrNotDeployed, no URL, and the
+// capabilities stored when it was added, so it can still be listed.
 func (c *MCPCatalog) Describe(ctx context.Context, orgID, handle string) (*mcpcatalogv1.Proxy, error) {
 	s := c.proxies
 	if s == nil {
@@ -102,7 +103,26 @@ func (c *MCPCatalog) Describe(ctx context.Context, orgID, handle string) (*mcpca
 			return out, nil
 		}
 	}
+	// Not deployed: the capabilities fetched from the upstream when the proxy was
+	// added or edited are stored on its endpoints, whatever their deployment.
+	for i := range dto.Endpoints {
+		if caps := dto.Endpoints[i].Capabilities; caps != nil && hasCapabilities(caps) {
+			out.Tools, out.Resources, out.Prompts = listOf(caps.Tools), listOf(caps.Resources), listOf(caps.Prompts)
+			break
+		}
+	}
 	return out, mcpcatalogv1.ErrNotDeployed
+}
+
+// hasCapabilities reports whether caps lists any tool, resource or prompt.
+func hasCapabilities(caps *gwmodels.MCPProxyCapabilities) bool {
+	count := func(items *[]map[string]interface{}) int {
+		if items == nil {
+			return 0
+		}
+		return len(*items)
+	}
+	return count(caps.Tools)+count(caps.Resources)+count(caps.Prompts) > 0
 }
 
 func listOf(items *[]map[string]interface{}) []map[string]any {

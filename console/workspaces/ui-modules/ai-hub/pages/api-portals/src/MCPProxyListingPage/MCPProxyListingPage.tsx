@@ -25,8 +25,8 @@ import {
   Tab,
   Tabs,
 } from "@wso2/oxygen-ui";
-import { ExternalLink, SearchX, Server } from "@wso2/oxygen-ui-icons-react";
-import { generatePath, useNavigate, useParams } from "react-router-dom";
+import { ExternalLink, SearchX } from "@wso2/oxygen-ui-icons-react";
+import { generatePath, Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   PageLayout,
@@ -145,6 +145,8 @@ export function MCPProxyListingPage() {
   const params = { orgName: orgId, portalHandle, proxyId };
   const proxyNode = absoluteRouteMap.children.org.children.mcpProxies.children.view;
   const proxyPath = generatePath(proxyNode.path, { orgId, proxyId });
+  // Deploying is choosing a gateway for an endpoint, on the MCP server's edit page.
+  const proxyEditPath = generatePath(proxyNode.children.edit.path, { orgId, proxyId });
   const backHref = useReturnTo(proxyPath);
   const canPublish = useFeatureAccess("api_portal_publish");
   const canReadPlans = useFeatureAccess("subscription_plan_read");
@@ -391,15 +393,15 @@ export function MCPProxyListingPage() {
     unpublish.isPending ||
     deprecate.isPending ||
     refreshing;
-  const serverChanged =
-    ready && isDeployed && !sameDefinition(baselineDefinition, serverDefinition);
+  const serverChanged = ready && !sameDefinition(baselineDefinition, serverDefinition);
 
   const deprecated = live?.status === "DEPRECATED";
   // As the API Control Plane: Save draft once there are edits; Publish (or Republish) always.
   // A field problem doesn't grey them out: the click shows it (see reveal). What the page can't
-  // fix (not deployed, nothing listed, portal not active) does.
+  // fix (nothing listed, portal not active) does. Not being deployed doesn't, as on the API
+  // Control Plane: the listing then has no gateway URL, only the production URL set here.
   // A draft needs at least one tool, resource or prompt (the service refuses an empty one).
-  const canWork = canPublish && ready && isDeployed && hasEntries && !isBusy;
+  const canWork = canPublish && ready && hasEntries && !isBusy;
   const canSaveDraft = canWork && isDirty;
   const canPush = canWork && portalActive;
   const isSaving = saveDraft.isPending || replaceDefinition.isPending || saveContent.isPending;
@@ -622,12 +624,18 @@ export function MCPProxyListingPage() {
     >
       <Stack spacing={3}>
         {!isDeployed && (
-          <StateNotice
-            icon={Server}
-            tone="warning"
-            title="Deploy this MCP server first"
-            description="A listing shows the gateway URL the server is served on, so the server must be deployed on a gateway before it can be published."
-          />
+          <Alert
+            severity="info"
+            action={
+              <Button color="inherit" size="small" component={Link} to={proxyEditPath}>
+                Deploy to a gateway
+              </Button>
+            }
+          >
+            This MCP server isn&apos;t deployed on a gateway yet, so the listing has no gateway
+            URL: it shows the production URL you set, or none. Deploy it to list the gateway URL
+            and let developers call it with gateway keys and subscription plans.
+          </Alert>
         )}
         {!portalActive && (
           <Alert severity="warning">
@@ -706,12 +714,10 @@ export function MCPProxyListingPage() {
                       showingPublished ? (liveDefQuery.data ?? EMPTY_DEFINITION) : definition
                     }
                     onChange={showingPublished ? noop : setDefinition}
-                    serverDefinition={
-                      !showingPublished && isDeployed ? serverDefinition : undefined
-                    }
+                    serverDefinition={!showingPublished ? serverDefinition : undefined}
                     serverChanged={!showingPublished && serverChanged}
                     onLoadFromServer={() => setDefinition(serverDefinition)}
-                    disabled={!editable || !isDeployed}
+                    disabled={!editable}
                   />
                 )}
                 {tab === "plans" &&

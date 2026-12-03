@@ -32,7 +32,7 @@ type AgentPublicationDraftRequest struct {
 	// Handles of the portal views that show the listing. None means the portal's default view.
 	Labels []string       `json:"labels,omitempty"`
 	Owners *ListingOwners `json:"owners,omitempty"`
-	// Replace an existing draft's Agent Card with the one the gateway serves now.
+	// Replace an existing draft's Agent Card with the one the agent is read with now (through the gateway, or directly).
 	RefreshCard *bool `json:"refreshCard,omitempty"`
 	// Handles of the subscription plans the listing offers, from those the agent offers (its Plans tab). Each added plan must be active and not deprecated. Leaving it out keeps the draft's plans; a new draft then starts with every active plan the agent offers. An empty list offers none. Publishing creates each plan on the portal if it lacks it, or updates its name and request limits there.
 	SubscriptionPlanIds []string `json:"subscriptionPlanIds,omitempty"`

@@ -42,11 +42,12 @@ type AgentListing struct {
 	// handle, as Platform API sends the artifact handle. Portal events carry it back
 	// as api.ref_id.
 	ReferenceID string
-	// CardURL is where A2A clients read the agent's card at the gateway. The
-	// portal shows it and never fetches it.
+	// CardURL is where A2A clients read the agent's card: at the gateway, or the
+	// agent's own when the gateway does not serve it. The portal shows it and
+	// never fetches it.
 	CardURL string
-	// Card is the agent's A2A Agent Card, JSON, with the gateway's URLs. Nil
-	// sends none: on an update the portal keeps the card it has.
+	// Card is the agent's A2A Agent Card, JSON, as read at CardURL. Nil sends
+	// none: on an update the portal keeps the card it has.
 	Card []byte
 }
 

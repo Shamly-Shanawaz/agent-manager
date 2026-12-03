@@ -118,6 +118,83 @@ func TestAgentSaveDraftCreatesFromGatewayCard(t *testing.T) {
 	assert.Equal(t, triage, l.Agent)
 }
 
+// An agent the gateway does not serve is listed from its own card, read at
+// its registered card URL (the gateway is preferred, not required): the
+// listing starts with the agent's own URL and points at its card URL.
+const ownCard = `{"name":"Invoice Triage","version":"1.2.0",
+"supportedInterfaces":[{"url":"https://agent.example.com/a2a","protocolBinding":"JSONRPC"}]}`
+
+func (f *agentFixture) direct() {
+	f.agents.agent.Direct = true
+	f.agents.agent.URL = "https://agent.example.com/a2a"
+	f.agents.agent.CardURL = "https://agent.example.com/.well-known/agent-card.json"
+	f.agents.agent.Card = json.RawMessage(ownCard)
+}
+
+func TestAgentSaveDraftOfAnAgentNotRoutedThroughTheGateway(t *testing.T) {
+	f := newAgentFixture(t)
+	f.direct()
+	var saved *Publication
+	f.pubs.GetFunc = notFound
+	f.pubs.CreateDraftFunc = func(_ context.Context, p *Publication) error {
+		saved = p
+		return nil
+	}
+	l, err := f.service().SaveDraft(context.Background(), testPortalOU, "partners", triage,
+		DraftInput{DisplayName: "Invoice Triage", Version: "1.2.0"})
+	require.NoError(t, err)
+	require.NotNil(t, saved)
+	assert.Equal(t, "https://agent.example.com/a2a", saved.EndpointURL)
+	assert.Equal(t, "https://agent.example.com/a2a", valueOrEmpty(saved.ProductionURL))
+	assert.JSONEq(t, ownCard, *saved.Definition, "the agent's own card")
+	assert.Equal(t, "https://agent.example.com/.well-known/agent-card.json", l.CardURL, "the registered card URL")
+
+	t.Run("routed through the gateway later, the refreshed card brings its URL", func(t *testing.T) {
+		a := f.agents.agent
+		a.Direct, a.URL, a.Card = false, "https://gw.example.com/triage", json.RawMessage(gatewayCard)
+		a.CardURL = "https://gw.example.com/triage/.well-known/agent-card.json"
+		existing := *saved
+		f.pubs.GetFunc = func(context.Context, string, uuid.UUID, uuid.UUID, bool) (*Publication, error) { return &existing, nil }
+		var updated *Publication
+		f.pubs.UpdateDraftFunc = func(_ context.Context, p *Publication, _ time.Time) error {
+			updated = p
+			return nil
+		}
+		l, err := f.service().SaveDraft(context.Background(), testPortalOU, "partners", triage,
+			DraftInput{DisplayName: "Invoice Triage", Version: "1.2.0", RefreshDefinition: true})
+		require.NoError(t, err)
+		require.NotNil(t, updated)
+		assert.JSONEq(t, gatewayCard, *updated.Definition)
+		assert.Equal(t, "https://gw.example.com/triage/.well-known/agent-card.json", l.CardURL)
+	})
+}
+
+func TestAgentPublishOfAnAgentNotRoutedThroughTheGateway(t *testing.T) {
+	f := newAgentFixture(t)
+	f.direct()
+	draft := f.agentDraft(ownCard)
+	draft.EndpointURL, draft.ProductionURL = "https://agent.example.com/a2a", ptr("https://agent.example.com/a2a")
+	draft.CardURL = ptr("https://agent.example.com/.well-known/agent-card.json")
+	f.onlyDraft(draft)
+	f.client.ExistsFunc = func(context.Context, portalclient.Target, portalclient.ListingKind, string) (bool, error) {
+		return false, nil
+	}
+	f.client.CreateAgentFunc = func(_ context.Context, _ portalclient.Target, l portalclient.AgentListing) error {
+		assert.Equal(t, "https://agent.example.com/a2a", l.ProductionURL)
+		assert.Equal(t, "https://agent.example.com/.well-known/agent-card.json", l.CardURL)
+		assert.JSONEq(t, ownCard, string(l.Card))
+		return nil
+	}
+	f.pubs.PromoteFunc = func(context.Context, string, uuid.UUID, time.Time, string) (*Publication, bool, error) {
+		live := *draft
+		live.IsDraft = false
+		return &live, true, nil
+	}
+	_, _, err := f.service().Publish(context.Background(), testPortalOU, "partners", triage)
+	require.NoError(t, err)
+	assert.Len(t, f.client.CreateAgentCalls(), 1)
+}
+
 func TestAgentSaveDraftKeepsCardUnlessRefreshed(t *testing.T) {
 	f := newAgentFixture(t)
 	old := `{"name":"Old","supportedInterfaces":[{"url":"https://gw.example.com/triage"}]}`

@@ -109,12 +109,16 @@ type Publication struct {
 	DisplayName string  `gorm:"column:display_name"`
 	Version     string  `gorm:"column:version"`
 	Description *string `gorm:"column:description"`
-	// EndpointURL is the gateway URL: the production URL unless ProductionURL is set.
+	// EndpointURL is the item's URL when the draft was saved: the gateway's, or an agent's own when the gateway
+	// does not serve it; empty for an MCP proxy not deployed. A new draft's production URL starts as it.
 	EndpointURL string `gorm:"column:endpoint_url"`
-	// ProductionURL is a production URL set by the user; nil follows EndpointURL.
+	// ProductionURL is the production URL the listing shows; nil for none. A new draft starts with EndpointURL.
 	ProductionURL *string `gorm:"column:production_url"`
 	// SandboxURL is the sandbox URL the listing shows; nil for none.
 	SandboxURL *string `gorm:"column:sandbox_url"`
+	// CardURL is where A2A clients read an agent listing's card: nil follows
+	// EndpointURL (the gateway's card); set for an agent listed directly.
+	CardURL *string `gorm:"column:card_url"`
 	// Definition is the listing's tools, resources and prompts as JSON.
 	Definition *string `gorm:"column:definition"`
 	// AgentVisibility is VISIBLE or HIDDEN.

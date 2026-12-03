@@ -46,7 +46,8 @@ var (
 	ErrDefinitionTooLarge = errors.New("the listing definition is too large")
 	// ErrMCPProxyNotFound means the organization has no MCP proxy with that handle (404).
 	ErrMCPProxyNotFound = errors.New("MCP proxy not found")
-	// ErrMCPProxyNotDeployed means the MCP proxy is not deployed to a gateway, so it has no URL to list (409).
+	// ErrMCPProxyNotDeployed means the MCP proxy is not deployed to a gateway, so it has no gateway URL. Internal:
+	// publishing works without one, so no caller sees it.
 	ErrMCPProxyNotDeployed = errors.New("the MCP proxy is not deployed to a gateway")
 	// ErrCatalogUnavailable means no active module describes MCP proxies
 	// (mcp.catalog/v1), which the AI Gateway provides (503).
@@ -62,12 +63,12 @@ var (
 	ErrContentTooLarge = errors.New("the listing content is too large")
 	// ErrAgentNotFound means the project has no agent with that name (404).
 	ErrAgentNotFound = errors.New("agent not found")
-	// ErrAgentNotExposed means the gateway does not serve the agent (it has no A2A proxy), so it has no URL to
-	// list (409).
-	ErrAgentNotExposed = errors.New("the gateway does not serve the agent; add an A2A proxy to it first")
-	// ErrAgentCardNotReady means the gateway serves the agent but its Agent Card has not been fetched through the
-	// gateway yet (409).
-	ErrAgentCardNotReady = errors.New("the agent's card has not been fetched through the gateway yet; try again shortly")
+	// ErrAgentNotExposed means the agent has no card to list: the gateway does not serve it and no Agent Card URL
+	// is registered for it (409).
+	ErrAgentNotExposed = errors.New("the agent has no Agent Card URL; register one first")
+	// ErrAgentCardNotReady means the agent's Agent Card has not been fetched yet, through the gateway or from its
+	// registered card URL (409).
+	ErrAgentCardNotReady = errors.New("the agent's card has not been fetched yet; try again shortly")
 	// ErrAgentCatalogUnavailable means no active module describes agents (agent.catalog/v1), which the AI Gateway
 	// provides (503).
 	ErrAgentCatalogUnavailable = errors.New("agents cannot be read: the AI Gateway module is not active")
@@ -77,27 +78,26 @@ var (
 
 // Machine-readable error codes of the module's responses.
 const (
-	CodePortalNotFound      = "API_PORTAL_NOT_FOUND"
-	CodePortalHandleTaken   = "API_PORTAL_HANDLE_TAKEN"
-	CodePortalURLTaken      = "API_PORTAL_URL_TAKEN"
-	CodePortalNotActive     = "API_PORTAL_NOT_ACTIVE"
-	CodePortalUnavailable   = "PORTAL_UNAVAILABLE"
-	CodePortalRejected      = "PORTAL_REJECTED"
-	CodeNotPublished        = "PUBLICATION_NOT_FOUND"
-	CodeDraftNotFound       = "PUBLICATION_DRAFT_NOT_FOUND"
-	CodeDraftChanged        = "PUBLICATION_DRAFT_CHANGED"
-	CodeDefinitionInvalid   = "DEFINITION_INVALID"
-	CodeDefinitionTooLarge  = "DEFINITION_TOO_LARGE"
-	CodeMCPProxyNotDeployed = "MCP_PROXY_NOT_DEPLOYED"
-	CodeMCPProxyNotFound    = "MCP_PROXY_NOT_FOUND"
-	CodeCatalogUnavailable  = "MCP_CATALOG_UNAVAILABLE"
-	CodeStateConflict       = "PUBLICATION_STATE_CONFLICT"
-	CodeContentNotFound     = "PUBLICATION_CONTENT_NOT_FOUND"
-	CodeContentInvalid      = "CONTENT_INVALID"
-	CodeContentTooLarge     = "CONTENT_TOO_LARGE"
-	CodeAgentNotFound       = "AGENT_NOT_FOUND"
-	CodeAgentNotExposed     = "AGENT_NOT_EXPOSED"
-	CodeAgentCardNotReady   = "AGENT_CARD_NOT_READY"
-	CodeAgentCatalog        = "AGENT_CATALOG_UNAVAILABLE"
-	CodeAgentsNotEnabled    = "PORTAL_AGENTS_NOT_ENABLED"
+	CodePortalNotFound     = "API_PORTAL_NOT_FOUND"
+	CodePortalHandleTaken  = "API_PORTAL_HANDLE_TAKEN"
+	CodePortalURLTaken     = "API_PORTAL_URL_TAKEN"
+	CodePortalNotActive    = "API_PORTAL_NOT_ACTIVE"
+	CodePortalUnavailable  = "PORTAL_UNAVAILABLE"
+	CodePortalRejected     = "PORTAL_REJECTED"
+	CodeNotPublished       = "PUBLICATION_NOT_FOUND"
+	CodeDraftNotFound      = "PUBLICATION_DRAFT_NOT_FOUND"
+	CodeDraftChanged       = "PUBLICATION_DRAFT_CHANGED"
+	CodeDefinitionInvalid  = "DEFINITION_INVALID"
+	CodeDefinitionTooLarge = "DEFINITION_TOO_LARGE"
+	CodeMCPProxyNotFound   = "MCP_PROXY_NOT_FOUND"
+	CodeCatalogUnavailable = "MCP_CATALOG_UNAVAILABLE"
+	CodeStateConflict      = "PUBLICATION_STATE_CONFLICT"
+	CodeContentNotFound    = "PUBLICATION_CONTENT_NOT_FOUND"
+	CodeContentInvalid     = "CONTENT_INVALID"
+	CodeContentTooLarge    = "CONTENT_TOO_LARGE"
+	CodeAgentNotFound      = "AGENT_NOT_FOUND"
+	CodeAgentNotExposed    = "AGENT_NOT_EXPOSED"
+	CodeAgentCardNotReady  = "AGENT_CARD_NOT_READY"
+	CodeAgentCatalog       = "AGENT_CATALOG_UNAVAILABLE"
+	CodeAgentsNotEnabled   = "PORTAL_AGENTS_NOT_ENABLED"
 )

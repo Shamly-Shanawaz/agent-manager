@@ -178,7 +178,6 @@ func writeAPIPortalError(w http.ResponseWriter, r *http.Request, err error, fall
 		{ErrPortalNotActive, http.StatusConflict, CodePortalNotActive},
 		{ErrPortalRejected, http.StatusConflict, CodePortalRejected},
 		{ErrDraftChanged, http.StatusConflict, CodeDraftChanged},
-		{ErrMCPProxyNotDeployed, http.StatusConflict, CodeMCPProxyNotDeployed},
 		{ErrStateConflict, http.StatusConflict, CodeStateConflict},
 		{ErrContentNotFound, http.StatusNotFound, CodeContentNotFound},
 		{ErrContentTooLarge, http.StatusRequestEntityTooLarge, CodeContentTooLarge},

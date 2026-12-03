@@ -47,7 +47,10 @@ const stringsIn = (v: unknown): string[] =>
 export type AgentCardSource =
   /** The draft's saved card: the next Publish sends it. */
   | "draft"
-  /** The gateway's card now: the next save takes it, then Publish sends it. */
+  /**
+   * The agent's card now (the gateway's, or its own when not routed): the next save takes it,
+   * then Publish sends it.
+   */
   | "gateway"
   /** The live listing's card: what the portal has now. */
   | "publication";
@@ -59,26 +62,28 @@ interface AgentCardTabProps {
   portalName: string;
   loading: boolean;
   error: unknown;
-  /** Where the gateway serves the card, which the listing links. */
+  /** Where A2A clients read the card (the gateway's, or the agent's own); the listing links it. */
   cardUrl: string;
+  /** The agent isn't routed through the gateway: its card and URLs are its own. */
+  direct?: boolean;
   /** The gateway serves a different card than the draft holds. */
   cardChanged: boolean;
   onTakeCurrent?: () => void;
   disabled: boolean;
 }
 
-const LEAD: Record<AgentCardSource, (portal: string) => string> = {
+const LEAD: Record<AgentCardSource, (portal: string, direct: boolean) => string> = {
   draft: (portal) => `The Agent Card the next Publish sends to ${portal}.`,
-  gateway: (portal) =>
-    `The Agent Card the gateway serves now. Saving the draft takes it, and Publish sends it to ${portal}.`,
+  gateway: (portal, direct) =>
+    `The Agent Card the ${direct ? "agent" : "gateway"} serves now. Saving the draft takes it, and Publish sends it to ${portal}.`,
   publication: (portal) => `The Agent Card ${portal} has now.`,
 };
 
 /**
  * The Agent Card a listing sends to the portal, read-only and exactly as it is
  * sent: the portal shows the agent's name, skills and interfaces from it. Its
- * URLs are the gateway's, never the agent's own address; the card itself is
- * changed on the agent.
+ * URLs are the gateway's when the agent is routed through the gateway, else
+ * the agent's own; the card itself is changed on the agent.
  */
 export function AgentCardTab({
   card,
@@ -87,6 +92,7 @@ export function AgentCardTab({
   loading,
   error,
   cardUrl,
+  direct = false,
   cardChanged,
   onTakeCurrent,
   disabled,
@@ -107,8 +113,10 @@ export function AgentCardTab({
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        {LEAD[source](portalName)} Developers and A2A clients reach the agent through the
-        gateway&apos;s URLs below, never at its own address. Change the card on the agent itself.
+        {LEAD[source](portalName, direct)}{" "}
+        {direct
+          ? "The agent isn't routed through the gateway, so developers and A2A clients reach it at its own URLs below. Change the card on the agent itself."
+          : "Developers and A2A clients reach the agent through the gateway's URLs below, never at its own address. Change the card on the agent itself."}
       </Typography>
       {cardChanged && source === "draft" && (
         <Alert
@@ -162,7 +170,7 @@ export function AgentCardTab({
         <Alert severity="error">Couldn&apos;t load the Agent Card: {getErrorMessage(error)}</Alert>
       ) : !card || Object.keys(card).length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          No Agent Card yet. It is taken from the gateway when the draft is saved.
+          No Agent Card yet. It is taken from the {direct ? "agent" : "gateway"} when the draft is saved.
         </Typography>
       ) : view === "json" ? (
         <CodeBlock

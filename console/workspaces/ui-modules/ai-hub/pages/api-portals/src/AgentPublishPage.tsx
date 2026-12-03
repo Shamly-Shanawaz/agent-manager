@@ -18,8 +18,8 @@
 
 import React from "react";
 import { generatePath, Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Button, Skeleton, Stack } from "@wso2/oxygen-ui";
-import { Clock, Network, ServerCrash, Store } from "@wso2/oxygen-ui-icons-react";
+import { Alert, Button, Skeleton, Stack } from "@wso2/oxygen-ui";
+import { Clock, FileQuestion, ServerCrash, Store } from "@wso2/oxygen-ui-icons-react";
 import { useFeatureAccess } from "@agent-management-platform/feature-management";
 import { getErrorMessage } from "@agent-management-platform/shared-component";
 import {
@@ -40,11 +40,12 @@ import { PortalsPublishCard } from "./PortalsPublishCard";
 /**
  * An external A2A agent's Publish tab: the same portals card as an MCP
  * server's (status per portal, one-click Publish, Configure & publish, View in
- * portal). Only an agent the gateway serves (one with an A2A proxy and a
- * fetched Agent Card) can be published: the listing shows its gateway URL and
- * the Agent Card as the gateway serves it. Until then a notice says so above
- * the portals, Publish is off, and existing listings can still be opened (to
- * unpublish or deprecate them).
+ * portal). An agent can be published once its Agent Card URL is registered and
+ * its card fetched. The gateway is preferred, not required (as on the API
+ * Control Plane): routed through it, the listing shows the gateway URL and the
+ * card as the gateway serves it; otherwise the agent's own URL and card, and a
+ * note says what routing would add. Until a card exists a notice says why
+ * above the portals; existing listings can still be opened.
  */
 export function AgentPublishPage() {
   const { agentId } = useParams();
@@ -72,8 +73,11 @@ function AgentPublishContent() {
   const proxyQuery = useGetA2AProxy({ ...agentParams, envId }, { enabled: external });
   const proxy = proxyQuery.data;
   const served = !!proxy && proxy.status === "DEPLOYED";
-  const cardQuery = useGetAgentCard({ ...agentParams, envId }, { enabled: served, poll: false });
-  const card = cardQuery.data?.card;
+  // The stored card: fetched through the gateway when it serves the agent, else
+  // from the agent's registered card URL. null: no card URL is registered.
+  const cardQuery = useGetAgentCard({ ...agentParams, envId }, { enabled: external, poll: false });
+  const cardSource = cardQuery.data;
+  const card = cardSource?.card;
   const listingsQuery = useListAgentPublications(
     { orgName: orgId, projectName: projectId, agentName: agentId },
     { enabled: external },
@@ -103,7 +107,7 @@ function AgentPublishContent() {
   const isLoading =
     agentQuery.isLoading ||
     (external && proxyQuery.isLoading) ||
-    (served && cardQuery.isLoading);
+    (external && cardQuery.isLoading);
 
   type Notice = Omit<React.ComponentProps<typeof StateNotice>, "contained" | "compact">;
   // Instead of the portals: nothing to show at all.
@@ -123,34 +127,59 @@ function AgentPublishContent() {
         }
       : null;
   // Above the portals: why the agent can't be published yet. Existing listings stay reachable.
-  const publishNotice: Notice | null = proxyQuery.isError
-    ? {
-        icon: ServerCrash,
-        tone: "error",
-        title: "Could not load gateway routing",
-        description: "Whether this agent is routed through the gateway failed to load.",
-        actions: reloadAction,
-      }
-    : !served
+  const publishNotice: Notice | null =
+    proxyQuery.isError || cardQuery.isError
       ? {
-          icon: Network,
-          tone: "warning",
-          title: "This agent is not routed through the gateway",
-          description:
-            "Portal listings show the agent's gateway URL. Turn on Route through gateway for this environment under Configure → A2A.",
-          actions: a2aAction,
+          icon: ServerCrash,
+          tone: "error",
+          title: "Could not load the agent's A2A settings",
+          description: "Its gateway routing or Agent Card failed to load.",
+          actions: reloadAction,
         }
-      : !card
+      : !cardSource
         ? {
-            icon: Clock,
+            icon: FileQuestion,
             tone: "warning",
-            title: "The gateway hasn't fetched the agent card yet",
+            title: "Register the agent's card URL first",
             description:
-              "Publishing sends the Agent Card as the gateway serves it. Try again once the gateway has fetched it.",
-            actions: reloadAction,
+              "A listing carries the agent's Agent Card. Add its card URL for this environment under Configure → A2A.",
+            actions: a2aAction,
           }
-        : null;
-
+        : !card
+          ? {
+              icon: Clock,
+              tone: "warning",
+              title:
+                cardSource.status === "failed"
+                  ? "The agent card couldn't be fetched"
+                  : "The agent card hasn't been fetched yet",
+              description:
+                cardSource.status === "failed" && cardSource.lastError
+                  ? `${cardSource.lastError}. Check the card URL under Configure → A2A, then reload.`
+                  : "Publishing sends the agent's Agent Card. Try again once it has been fetched.",
+              actions: cardSource.status === "failed" ? a2aAction : reloadAction,
+            }
+          : null;
+  // Publishable, but not through the gateway: say what routing would add.
+  const directNote = !publishNotice && !served && (
+    <Alert
+      severity="info"
+      action={
+        <Button
+          color="inherit"
+          size="small"
+          component={Link}
+          to={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
+        >
+          Go to A2A settings
+        </Button>
+      }
+    >
+      This agent isn&apos;t routed through the gateway, so its listings show the agent&apos;s own
+      URL and card. Route it through the gateway to list the gateway URL and let developers call
+      it with gateway API keys and subscription plans.
+    </Alert>
+  );
 
   return (
     <PageLayout title="Publish" disableIcon>
@@ -160,6 +189,7 @@ function AgentPublishContent() {
         <StateNotice {...pageNotice} />
       ) : (
         <Stack spacing={3}>
+          {directNote}
           {publishNotice && (
             <StateNotice
               icon={publishNotice.icon}
