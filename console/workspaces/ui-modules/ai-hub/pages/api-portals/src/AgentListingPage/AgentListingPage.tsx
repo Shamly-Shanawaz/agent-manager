@@ -18,8 +18,8 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Alert, Button, Skeleton, Stack, Tab, Tabs } from "@wso2/oxygen-ui";
-import { ExternalLink, FileQuestion, SearchX } from "@wso2/oxygen-ui-icons-react";
-import { generatePath, Link, useNavigate, useParams } from "react-router-dom";
+import { ExternalLink, SearchX } from "@wso2/oxygen-ui-icons-react";
+import { generatePath, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   buildConfigureTabHref,
@@ -88,6 +88,7 @@ import {
 } from "../MCPProxyListingPage/subComponents/ListingVersion";
 import { AgentCardTab, type AgentCardSource } from "./AgentCardTab";
 import { agentLandingPageFromDetails, cardEndpoint, draftFromAgentCard } from "./agentListing";
+import { AgentCardNote, NotOnGatewayNote } from "../PublishNotes";
 
 type TabId = "details" | "card" | "plans" | "landing";
 
@@ -609,41 +610,20 @@ export function AgentListingPage() {
       }
     >
       <Stack spacing={3}>
-        {noCardSource && (
-          <StateNotice
-            icon={FileQuestion}
-            tone="warning"
-            title="Register the agent's card URL first"
-            description="A listing carries the agent's Agent Card. Add its card URL for this environment under Configure → A2A."
-            actions={
-              <Button
-                variant="contained"
-                component={Link}
-                to={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
-              >
-                Go to A2A settings
-              </Button>
-            }
+        {cardQuery.isError ? null : !gatewayCard ? (
+          <AgentCardNote
+            cardState={cardQuery.data}
+            loaded={cardQuery.isSuccess}
+            a2aSettingsTo={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
           />
-        )}
-        {!noCardSource && !served && proxyQuery.isSuccess && (
-          <Alert
-            severity="info"
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                component={Link}
-                to={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
-              >
-                Go to A2A settings
-              </Button>
-            }
-          >
-            This agent isn&apos;t routed through the gateway, so the listing shows the
-            agent&apos;s own URL and card. Route it through the gateway to list the gateway URL
-            and let developers call it with gateway API keys and subscription plans.
-          </Alert>
+        ) : (
+          !served &&
+          proxyQuery.isSuccess && (
+            <NotOnGatewayNote
+              kind="agent"
+              to={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
+            />
+          )
         )}
         {!portalActive && (
           <Alert severity="warning">

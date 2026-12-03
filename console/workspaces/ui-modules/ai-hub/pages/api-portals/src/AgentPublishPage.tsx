@@ -17,9 +17,9 @@
  */
 
 import React from "react";
-import { generatePath, Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Skeleton, Stack } from "@wso2/oxygen-ui";
-import { Clock, FileQuestion, ServerCrash, Store } from "@wso2/oxygen-ui-icons-react";
+import { generatePath, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Button, Skeleton, Stack } from "@wso2/oxygen-ui";
+import { ServerCrash, Store } from "@wso2/oxygen-ui-icons-react";
 import { useFeatureAccess } from "@agent-management-platform/feature-management";
 import { getErrorMessage } from "@agent-management-platform/shared-component";
 import {
@@ -36,6 +36,7 @@ import {
 } from "@agent-management-platform/api-client";
 import { absoluteRouteMap } from "@agent-management-platform/types";
 import { PortalsPublishCard } from "./PortalsPublishCard";
+import { AgentCardNote, NotOnGatewayNote, PublishNote } from "./PublishNotes";
 
 /**
  * An external A2A agent's Publish tab: the same portals card as an MCP
@@ -44,8 +45,9 @@ import { PortalsPublishCard } from "./PortalsPublishCard";
  * its card fetched. The gateway is preferred, not required (as on the API
  * Control Plane): routed through it, the listing shows the gateway URL and the
  * card as the gateway serves it; otherwise the agent's own URL and card, and a
- * note says what routing would add. Until a card exists a notice says why
- * above the portals; existing listings can still be opened.
+ * note says what routing would add. Until a card exists a note says why
+ * above the portals; existing listings can still be opened. The notes are the
+ * MCP server's Publish tab's (PublishNotes).
  */
 export function AgentPublishPage() {
   const { agentId } = useParams();
@@ -89,15 +91,7 @@ function AgentPublishContent() {
       state: returnToState(location),
     });
 
-  const a2aAction = (
-    <Button
-      variant="contained"
-      component={Link}
-      to={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
-    >
-      Go to A2A settings
-    </Button>
-  );
+  const a2aSettingsTo = buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId);
   const reloadAction = (
     <Button variant="outlined" onClick={() => window.location.reload()}>
       Reload page
@@ -123,63 +117,29 @@ function AgentPublishContent() {
       ? {
           icon: Store,
           title: "Only external A2A agents can be published",
-          description: "Publishing lists an A2A agent the gateway serves on your portals.",
+          description: "Publishing lists an external A2A agent on your portals.",
         }
       : null;
-  // Above the portals: why the agent can't be published yet. Existing listings stay reachable.
-  const publishNotice: Notice | null =
-    proxyQuery.isError || cardQuery.isError
-      ? {
-          icon: ServerCrash,
-          tone: "error",
-          title: "Could not load the agent's A2A settings",
-          description: "Its gateway routing or Agent Card failed to load.",
-          actions: reloadAction,
-        }
-      : !cardSource
-        ? {
-            icon: FileQuestion,
-            tone: "warning",
-            title: "Register the agent's card URL first",
-            description:
-              "A listing carries the agent's Agent Card. Add its card URL for this environment under Configure → A2A.",
-            actions: a2aAction,
-          }
-        : !card
-          ? {
-              icon: Clock,
-              tone: "warning",
-              title:
-                cardSource.status === "failed"
-                  ? "The agent card couldn't be fetched"
-                  : "The agent card hasn't been fetched yet",
-              description:
-                cardSource.status === "failed" && cardSource.lastError
-                  ? `${cardSource.lastError}. Check the card URL under Configure → A2A, then reload.`
-                  : "Publishing sends the agent's Agent Card. Try again once it has been fetched.",
-              actions: cardSource.status === "failed" ? a2aAction : reloadAction,
-            }
-          : null;
-  // Publishable, but not through the gateway: say what routing would add.
-  const directNote = !publishNotice && !served && (
-    <Alert
-      severity="info"
-      action={
-        <Button
-          color="inherit"
-          size="small"
-          component={Link}
-          to={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
-        >
-          Go to A2A settings
-        </Button>
-      }
-    >
-      This agent isn&apos;t routed through the gateway, so its listings show the agent&apos;s own
-      URL and card. Route it through the gateway to list the gateway URL and let developers call
-      it with gateway API keys and subscription plans.
-    </Alert>
-  );
+  // Above the portals, as on an MCP server's Publish tab: one note at most. Why the agent
+  // can't be published yet, else what the gateway would add. Existing listings stay reachable.
+  const note =
+    proxyQuery.isError || cardQuery.isError ? (
+      <PublishNote
+        severity="error"
+        title="Could not load the agent's A2A settings"
+        action={{ label: "Reload page", onClick: () => window.location.reload() }}
+      >
+        Its gateway routing or Agent Card failed to load.
+      </PublishNote>
+    ) : !card ? (
+      <AgentCardNote
+        cardState={cardSource}
+        loaded={cardQuery.isSuccess}
+        a2aSettingsTo={a2aSettingsTo}
+      />
+    ) : !served ? (
+      <NotOnGatewayNote kind="agent" to={a2aSettingsTo} />
+    ) : null;
 
   return (
     <PageLayout title="Publish" disableIcon>
@@ -189,16 +149,7 @@ function AgentPublishContent() {
         <StateNotice {...pageNotice} />
       ) : (
         <Stack spacing={3}>
-          {directNote}
-          {publishNotice && (
-            <StateNotice
-              icon={publishNotice.icon}
-              tone={publishNotice.tone}
-              title={publishNotice.title}
-              description={publishNotice.description}
-              actions={publishNotice.actions}
-            />
-          )}
+          {note}
           <PortalsPublishCard
             orgName={orgId}
             itemNoun="agent"

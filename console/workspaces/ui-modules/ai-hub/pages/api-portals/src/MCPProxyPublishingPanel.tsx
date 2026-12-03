@@ -21,12 +21,16 @@ import { useFeatureAccess } from "@agent-management-platform/feature-management"
 import type { MCPProxyPanelProps } from "@agent-management-platform/shared-component";
 import { returnToState } from "@agent-management-platform/views";
 import { absoluteRouteMap } from "@agent-management-platform/types";
+import { Stack } from "@wso2/oxygen-ui";
 import { MCPProxyPortalsCard } from "./MCPProxyPortalsCard";
+import { servedEndpoint } from "./MCPProxyListingPage/listing";
+import { NotOnGatewayNote } from "./PublishNotes";
 
 /**
  * The API portals section of an organization MCP server's page (the AI
  * Gateway's): each portal with the server's status there and its publish
- * actions; Configure & publish opens the listing page.
+ * actions; Configure & publish opens the listing page. Above them, the same
+ * note as an agent's Publish tab when the server isn't on a gateway.
  */
 export function MCPProxyPublishingPanel({ orgId, proxy }: MCPProxyPanelProps) {
   // Publishing names a portal, so publishing needs both permissions.
@@ -41,14 +45,23 @@ export function MCPProxyPublishingPanel({ orgId, proxy }: MCPProxyPanelProps) {
       state: returnToState(location),
     });
 
+  // Deploying is choosing a gateway for an endpoint, on the server's edit page.
+  const editPath = generatePath(
+    absoluteRouteMap.children.org.children.mcpProxies.children.view.children.edit.path,
+    { orgId, proxyId: proxy.id },
+  );
+
   return (
-    <MCPProxyPortalsCard
-      orgName={orgId}
-      proxy={proxy}
-      canPublish={canPublish}
-      canReadPortals={canReadPortals}
-      onOpenListing={openListing}
-    />
+    <Stack spacing={3}>
+      {!servedEndpoint(proxy) && <NotOnGatewayNote kind="mcp-proxy" to={editPath} />}
+      <MCPProxyPortalsCard
+        orgName={orgId}
+        proxy={proxy}
+        canPublish={canPublish}
+        canReadPortals={canReadPortals}
+        onOpenListing={openListing}
+      />
+    </Stack>
   );
 }
 

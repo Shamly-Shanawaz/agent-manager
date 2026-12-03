@@ -26,7 +26,7 @@ import {
   Tabs,
 } from "@wso2/oxygen-ui";
 import { ExternalLink, SearchX } from "@wso2/oxygen-ui-icons-react";
-import { generatePath, Link, useNavigate, useParams } from "react-router-dom";
+import { generatePath, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   PageLayout,
@@ -84,6 +84,7 @@ import {
   type VersionView,
 } from "./listing";
 import { ListingDetailsTab, type ListingDetailsErrors } from "./subComponents/ListingDetailsTab";
+import { NotOnGatewayNote } from "../PublishNotes";
 import { ListingLandingPageTab } from "./subComponents/ListingLandingPageTab";
 import { ListingToolsTab } from "./subComponents/ListingToolsTab";
 import { ListingPlansTab } from "./subComponents/ListingPlansTab";
@@ -623,20 +624,7 @@ export function MCPProxyListingPage() {
       }
     >
       <Stack spacing={3}>
-        {!isDeployed && (
-          <Alert
-            severity="info"
-            action={
-              <Button color="inherit" size="small" component={Link} to={proxyEditPath}>
-                Deploy to a gateway
-              </Button>
-            }
-          >
-            This MCP server isn&apos;t deployed on a gateway yet, so the listing has no gateway
-            URL: it shows the production URL you set, or none. Deploy it to list the gateway URL
-            and let developers call it with gateway keys and subscription plans.
-          </Alert>
-        )}
+        {!isDeployed && <NotOnGatewayNote kind="mcp-proxy" to={proxyEditPath} />}
         {!portalActive && (
           <Alert severity="warning">
             This API Portal is {portal.status}. Publishing to it is possible once it is active.
