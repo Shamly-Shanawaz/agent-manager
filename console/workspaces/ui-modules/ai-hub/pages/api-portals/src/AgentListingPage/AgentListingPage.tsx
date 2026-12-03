@@ -88,7 +88,7 @@ import {
 } from "../MCPProxyListingPage/subComponents/ListingVersion";
 import { AgentCardTab, type AgentCardSource } from "./AgentCardTab";
 import { agentLandingPageFromDetails, cardEndpoint, draftFromAgentCard } from "./agentListing";
-import { AgentCardNote } from "../PublishNotes";
+import { AgentCardNote, CardUrlRemovedNote, NoCardUrlNotice } from "../PublishNotes";
 
 type TabId = "details" | "card" | "plans" | "landing";
 
@@ -395,6 +395,7 @@ export function AgentListingPage() {
   const served = !!proxy && proxy.status === "DEPLOYED";
   // No card URL registered: nothing to list (the backend refuses with AGENT_NOT_EXPOSED).
   const noCardSource = cardQuery.isSuccess && !cardQuery.data;
+  const a2aSettingsTo = buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId);
   const portalActive = portal?.status === "active";
   const isBusy =
     saveDraft.isPending ||
@@ -587,6 +588,21 @@ export function AgentListingPage() {
       ? `${proxy.gatewayUrl.replace(/\/+$/, "")}/.well-known/agent-card.json`
       : (cardQuery.data?.sourceUrl ?? ""));
 
+  // No card URL and nothing published: nothing to edit or publish, as on the Publish tab.
+  if (noCardSource && !live) {
+    return (
+      <PageLayout
+        title={title}
+        disableIcon
+        backHref={backHref}
+        backLabel="Back"
+        description={`To ${portal.name}`}
+      >
+        <NoCardUrlNotice a2aSettingsTo={a2aSettingsTo} />
+      </PageLayout>
+    );
+  }
+
   return (
     <PageLayout
       title={title}
@@ -610,12 +626,18 @@ export function AgentListingPage() {
       }
     >
       <Stack spacing={3}>
-        {!cardQuery.isError && !gatewayCard && (
-          <AgentCardNote
-            cardState={cardQuery.data}
-            loaded={cardQuery.isSuccess}
-            a2aSettingsTo={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
-          />
+        {noCardSource ? (
+          // Listed before the card URL was removed: it can be unpublished or deprecated.
+          <CardUrlRemovedNote a2aSettingsTo={a2aSettingsTo} />
+        ) : (
+          !cardQuery.isError &&
+          !gatewayCard && (
+            <AgentCardNote
+              cardState={cardQuery.data}
+              loaded={cardQuery.isSuccess}
+              a2aSettingsTo={a2aSettingsTo}
+            />
+          )
         )}
         {!portalActive && (
           <Alert severity="warning">

@@ -19,6 +19,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Alert, AlertTitle, Button } from "@wso2/oxygen-ui";
+import { FileQuestion } from "@wso2/oxygen-ui-icons-react";
+import { StateNotice } from "@agent-management-platform/views";
 
 /** The one action a note offers: a link to the page that fixes it, or a click. */
 export type PublishNoteAction = { label: string } & (
@@ -82,8 +84,8 @@ interface AgentCardState {
 }
 
 /**
- * Why an agent can't be published yet, from its stored card: no card URL, or
- * a card not fetched (yet). Undefined when it can be, or while unknown.
+ * Why an agent with a card URL can't be published yet: its card isn't fetched
+ * (yet). Nothing when it is, while unknown, or when no card URL is registered.
  */
 export function AgentCardNote({
   cardState,
@@ -96,19 +98,8 @@ export function AgentCardNote({
   a2aSettingsTo: string;
 }) {
   if (!loaded) return null;
-  if (!cardState) {
-    return (
-      <PublishNote
-        severity="warning"
-        title="Register the agent's card URL first"
-        action={{ label: "Go to A2A settings", to: a2aSettingsTo }}
-      >
-        A listing carries the agent&apos;s Agent Card. Add its card URL for this
-        environment under Configure → A2A.
-      </PublishNote>
-    );
-  }
-  if (cardState.card) return null;
+  // No card URL at all is NoCardUrlNotice's / CardUrlRemovedNote's case.
+  if (!cardState || cardState.card) return null;
   const failed = cardState.status === "failed";
   return (
     <PublishNote
@@ -127,6 +118,51 @@ export function AgentCardNote({
       {failed && cardState.lastError
         ? `${cardState.lastError}. Check the card URL under Configure → A2A.`
         : "A listing carries the agent's Agent Card. Try again once it has been fetched."}
+    </PublishNote>
+  );
+}
+
+/**
+ * Instead of the portals (or the listing): the agent has no card URL and
+ * nothing published, so there is nothing to show. Worded and styled like the
+ * Credentials tab's "not routed through the gateway" notice. A listing needs
+ * the card: the portal refuses an A2A listing without one.
+ */
+export function NoCardUrlNotice({ a2aSettingsTo }: { a2aSettingsTo: string }) {
+  return (
+    <StateNotice
+      icon={FileQuestion}
+      tone="warning"
+      title="Register the agent's card URL first"
+      description="A listing carries the agent's Agent Card. Add its card URL for this environment under Configure → A2A."
+      actions={
+        <Button variant="contained" component={Link} to={a2aSettingsTo}>
+          Go to A2A settings
+        </Button>
+      }
+    />
+  );
+}
+
+/**
+ * Beside listings published before the card URL was removed: they stay on
+ * their portals as they are; they can be unpublished or deprecated, not
+ * updated, until a card URL is registered again.
+ */
+export function CardUrlRemovedNote({
+  a2aSettingsTo,
+}: {
+  a2aSettingsTo: string;
+}) {
+  return (
+    <PublishNote
+      severity="warning"
+      title="The agent's card URL was removed"
+      action={{ label: "Go to A2A settings", to: a2aSettingsTo }}
+    >
+      Its published listings stay on their portals as they are, but can&apos;t
+      be updated. Unpublish or deprecate them, or register the card URL again to
+      update them.
     </PublishNote>
   );
 }

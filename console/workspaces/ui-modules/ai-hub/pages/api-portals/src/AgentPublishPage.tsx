@@ -35,7 +35,7 @@ import {
 } from "@agent-management-platform/api-client";
 import { absoluteRouteMap } from "@agent-management-platform/types";
 import { PortalsPublishCard } from "./PortalsPublishCard";
-import { AgentCardNote, PublishNote } from "./PublishNotes";
+import { AgentCardNote, CardUrlRemovedNote, NoCardUrlNotice, PublishNote } from "./PublishNotes";
 
 /**
  * An external A2A agent's Publish tab: the same portals card as an MCP
@@ -93,8 +93,15 @@ function AgentPublishContent() {
     </Button>
   );
 
+  // No card URL registered (the query answered null).
+  const noCardUrl = cardQuery.isSuccess && !cardSource;
+  // Listed on some portal now (a draft alone is not on any portal).
+  const hasLiveListing = (listingsQuery.data?.list ?? []).some((l) => l.state !== "DRAFT");
+
   const isLoading =
-    agentQuery.isLoading || (external && cardQuery.isLoading);
+    agentQuery.isLoading ||
+    (external && cardQuery.isLoading) ||
+    (noCardUrl && listingsQuery.isLoading);
 
   type Notice = Omit<React.ComponentProps<typeof StateNotice>, "contained" | "compact">;
   // Instead of the portals: nothing to show at all.
@@ -113,9 +120,12 @@ function AgentPublishContent() {
           description: "Publishing lists an external A2A agent on your portals.",
         }
       : null;
-  // Above the portals: why the agent can't be published yet, if it can't. Not being routed
-  // through the gateway isn't such a reason, so it gets no note (as on the API Control Plane
-  // and an MCP server's Publish tab). Existing listings stay reachable.
+  // No card URL and nothing published: the notice instead of the portals, as the Credentials
+  // tab does. With published listings the portals stay, so they can be unpublished.
+  const blockedNoCard = noCardUrl && !hasLiveListing;
+  // Above the portals: why the agent can't be published (or updated) now, if it can't. Not
+  // being routed through the gateway isn't such a reason, so it gets no note (as on the API
+  // Control Plane and an MCP server's Publish tab).
   const note =
     cardQuery.isError ? (
       <PublishNote
@@ -125,6 +135,8 @@ function AgentPublishContent() {
       >
         Its Agent Card failed to load.
       </PublishNote>
+    ) : noCardUrl ? (
+      <CardUrlRemovedNote a2aSettingsTo={a2aSettingsTo} />
     ) : !card ? (
       <AgentCardNote
         cardState={cardSource}
@@ -139,6 +151,8 @@ function AgentPublishContent() {
         <Skeleton variant="rectangular" width="100%" height={200} />
       ) : pageNotice ? (
         <StateNotice {...pageNotice} />
+      ) : blockedNoCard ? (
+        <NoCardUrlNotice a2aSettingsTo={a2aSettingsTo} />
       ) : (
         <Stack spacing={3}>
           {note}

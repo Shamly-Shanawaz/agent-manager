@@ -70,25 +70,21 @@ test.describe('A2A agent listing', () => {
   });
 
   test('an agent without a card URL cannot be published', async ({ page, api }) => {
-    // The agent has no card URL registered, so there is no card to list (routing through the
-    // gateway is optional; the card is not). The Publish tab says so; the cards only open the listing page.
+    // No card URL and nothing published: the Publish tab shows one notice instead of the portals,
+    // as the Credentials tab does (a listing needs the Agent Card; the portal refuses one without).
     await page.goto(`/org/${orgName}/project/${project}/agents/${agentName}`);
     await page.getByRole('tab', { name: 'Publish' }).click();
     await expect(page).toHaveURL(/\/environment\/[^/]+\/publish$/);
     await expect(page.getByText("Register the agent's card URL first")).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to A2A settings' })).toBeVisible();
-    // The portals still show under the notice, as on an MCP server's Publish tab.
-    await expect(page.getByText(portalName, { exact: true })).toBeVisible();
-    // Other specs' portals may show too: look at this portal's card only.
-    await expect(page.getByRole('button', { name: `Configure & publish on ${portalName}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Configure & publish on ${portalName}` })).toHaveCount(0);
 
-    // The listing page, opened directly, says the same and saves nothing.
+    // The listing page, opened directly, shows the same notice and no listing to edit.
     await page.goto(
       `/org/${orgName}/api-portals/${portalHandle}/projects/${project}/agents/${agentName}`,
     );
     await expect(page.getByText("Register the agent's card URL first")).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0);
 
     // The API refuses a draft too, naming why.
     const draft = await api.ctx.put(`${listing()}/draft${q()}`, {
