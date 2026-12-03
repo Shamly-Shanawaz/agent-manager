@@ -58,6 +58,8 @@ type A2AAgentKind struct {
 	events          *GatewayEventsService
 	secrets         modkit.Secrets
 	logger          *slog.Logger
+	// plans is the module that owns subscription plans, whose subscriptions an agent's new deployment gets.
+	plans *SubscriptionPlans
 }
 
 // NewA2AAgentKind builds the A2A agent kind.
@@ -75,12 +77,13 @@ func NewA2AAgentKind(
 	events *GatewayEventsService,
 	secrets modkit.Secrets,
 	logger *slog.Logger,
+	plans *SubscriptionPlans,
 ) *A2AAgentKind {
 	return &A2AAgentKind{
 		db: db,
 		tx: tx, exposures: exposures, proxyRepo: proxyRepo, cardRepo: cardRepo,
 		deploymentRepo: deploymentRepo, agentConfigRepo: agentConfigRepo, ocClient: ocClient, fetcher: fetcher,
-		apiKeyRepo: apiKeyRepo, events: events, secrets: secrets, logger: logger,
+		apiKeyRepo: apiKeyRepo, events: events, secrets: secrets, logger: logger, plans: plans,
 	}
 }
 
@@ -171,6 +174,12 @@ func (k *A2AAgentKind) render(
 	if external {
 		apiCfg.OAuthForwardToken = false
 	}
+	policies := buildPolicies(apiCfg)
+	if external {
+		if policies, err = k.withSubscriptions(ctx, env, policies); err != nil {
+			return reconcile.Rendered{}, err
+		}
+	}
 	content, err := generateA2AAgentDeploymentYAML(A2AAgentDeploymentInput{
 		ArtifactName: agentGatewayName(env.projectName, env.agentName, env.environmentUUID.String()),
 		DisplayName:  env.agentName,
@@ -178,13 +187,28 @@ func (k *A2AAgentKind) render(
 		UpstreamURL:  upstream.url,
 		Transports:   upstream.transports,
 		UpstreamAuth: upstream.auth,
-		Policies:     buildPolicies(apiCfg),
+		Policies:     policies,
 		CardPolicies: buildCardPolicies(cfg.EffectiveCardCORS()),
 	})
 	if err != nil {
 		return reconcile.Rendered{}, err
 	}
 	return renderedDeployment(env.agentName, []byte(content)), nil
+}
+
+// withSubscriptions adds subscription-validation to an external agent that offers plans, while agent
+// subscriptions are on (withAgentSubscriptionPolicy).
+func (k *A2AAgentKind) withSubscriptions(
+	ctx context.Context, env a2aAgentEnv, policies []map[string]interface{},
+) ([]map[string]interface{}, error) {
+	if _, on := agentSubscriptionPolicyVersion(); !on {
+		return policies, nil
+	}
+	agent, err := LookupAgent(ctx, k.ocClient, env.ouID, env.projectName, env.agentName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find the agent: %w", err)
+	}
+	return withAgentSubscriptionPolicy(ctx, k.db, env.ouID, agent.ID, policies)
 }
 
 // errA2AProxyGone is a proxied environment switched to direct while its artifact was being rendered.
@@ -321,7 +345,18 @@ func (k *A2AAgentKind) AfterLive(ctx context.Context, tx *gorm.DB, p gwmodels.Pl
 	if err := k.queueCardFetch(ctx, tx, p); err != nil {
 		return err
 	}
-	return replayAgentKeys(ctx, tx, k.apiKeyRepo, k.events, p, time.Now())
+	if err := replayAgentKeys(ctx, tx, k.apiKeyRepo, k.events, p, time.Now()); err != nil {
+		return err
+	}
+	// The gateway that now serves the agent gets its subscriptions, each after its plan, as for an MCP proxy.
+	if k.plans == nil || k.events == nil {
+		return nil
+	}
+	source, ok := k.plans.Source()
+	if !ok {
+		return nil
+	}
+	return replaySubscriptions(ctx, tx, source, NewSubscriptionArtifacts(tx, k.ocClient), k.events, p)
 }
 
 // queueCardFetch: a platform card carries the component UUID from the exposure, so the card reconciler can tell a

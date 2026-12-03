@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -38,11 +39,23 @@ type AgentPlans struct {
 	db    *gorm.DB
 	core  modkit.CoreAPI
 	plans *SubscriptionPlans
+	// stale re-renders the agent's gateway deployments when its route's subscription-validation comes or goes;
+	// nil for a reader (the catalog).
+	stale artifactStaler
+}
+
+// artifactStaler marks an artifact's gateway deployments for a re-render (AgentExposurePublisher).
+type artifactStaler interface {
+	MarkStale(ctx context.Context, artifact gwmodels.ArtifactRef, reason string) error
 }
 
 // NewAgentPlans creates the store.
-func NewAgentPlans(db *gorm.DB, core modkit.CoreAPI, plans *SubscriptionPlans) *AgentPlans {
-	return &AgentPlans{db: db, core: core, plans: plans}
+func NewAgentPlans(db *gorm.DB, core modkit.CoreAPI, plans *SubscriptionPlans, stale *AgentExposurePublisher) *AgentPlans {
+	s := &AgentPlans{db: db, core: core, plans: plans}
+	if stale != nil {
+		s.stale = stale
+	}
+	return s
 }
 
 // Get returns the handles of the plans the project's agent offers; an agent that offers none has an empty list.
@@ -100,6 +113,7 @@ func (s *AgentPlans) Set(ctx context.Context, orgID, projectName, agentName stri
 			Delete(&gwmodels.AgentSubscriptionPlans{}).Error; err != nil {
 			return nil, fmt.Errorf("failed to remove the agent's subscription plans: %w", err)
 		}
+		s.rerender(ctx, orgID, agent.ID, len(current) > 0)
 		return []string{}, nil
 	}
 	now := time.Now().UTC()
@@ -110,7 +124,33 @@ func (s *AgentPlans) Set(ctx context.Context, orgID, projectName, agentName stri
 	}); err != nil {
 		return nil, fmt.Errorf("failed to save the agent's subscription plans: %w", err)
 	}
+	s.rerender(ctx, orgID, agent.ID, len(current) == 0)
 	return slices.Clone(handles), nil
+}
+
+// rerender re-renders the agent's gateway deployments when changed says whether it started or stopped offering
+// plans, which adds or removes subscription-validation on its route while agent subscriptions are on. The saved
+// plans stand if this fails: the next change to the agent re-renders them.
+func (s *AgentPlans) rerender(ctx context.Context, orgID, agentID string, changed bool) {
+	if !changed || s.stale == nil {
+		return
+	}
+	if _, on := agentSubscriptionPolicyVersion(); !on {
+		return
+	}
+	var artifactIDs []uuid.UUID
+	err := s.db.WithContext(ctx).Raw(`SELECT artifact_id FROM mod_ai_gateway_a2a_proxies WHERE org_id = ? AND agent_id = ?`,
+		orgID, agentID).Scan(&artifactIDs).Error
+	for _, id := range artifactIDs {
+		ref := gwmodels.ArtifactRef{OUID: orgID, ArtifactUUID: id, Kind: gwmodels.KindAgent}
+		if err == nil {
+			err = s.stale.MarkStale(ctx, ref, "the agent's subscription plans changed")
+		}
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "Saved the agent's subscription plans but couldn't re-render its gateway deployments",
+			"orgId", orgID, "agentId", agentID, "error", err)
+	}
 }
 
 // AgentsOffering counts the organization's agents whose Plans tab lists the plan.

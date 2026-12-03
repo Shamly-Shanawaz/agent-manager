@@ -172,7 +172,7 @@ func (k *MCPProxyKind) AfterLive(ctx context.Context, tx *gorm.DB, p gwmodels.Pl
 	if !ok {
 		return nil
 	}
-	return replaySubscriptions(ctx, tx, source, NewSubscriptionArtifacts(tx), k.events, p)
+	return replaySubscriptions(ctx, tx, source, NewSubscriptionArtifacts(tx, nil), k.events, p)
 }
 
 // UndeployEvent is sent only when the core undeploys a row whose binding went away before it rendered.

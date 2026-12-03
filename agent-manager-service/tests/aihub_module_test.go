@@ -124,6 +124,9 @@ func (standInDeployments) DeployedProxies(context.Context, string) ([]string, er
 	return []string{"docs-mcp"}, nil
 }
 
+// DeployedAgents: the stand-in serves MCP proxies only.
+func (standInDeployments) DeployedAgents(context.Context, string) ([]string, error) { return nil, nil }
+
 func (standInDeployments) ProxyOf(_ context.Context, _, id string) (string, string, bool, error) {
 	return subplanv1.ArtifactKindMCP, "docs-mcp", id == standInDeployment, nil
 }

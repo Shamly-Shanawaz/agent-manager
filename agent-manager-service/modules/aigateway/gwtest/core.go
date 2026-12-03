@@ -28,6 +28,7 @@ import (
 // methods panic.
 type Core struct {
 	GetAgentFunc         func(ctx context.Context, orgID, projectName, agentName string) (*modkit.Agent, error)
+	GetAgentByIDFunc     func(ctx context.Context, orgID, agentID string) (*modkit.Agent, error)
 	GetProjectFunc       func(ctx context.Context, orgID, projectName string) (*modkit.Project, error)
 	GetEnvironmentFunc   func(ctx context.Context, orgID, envName string) (*modkit.Environment, error)
 	ListEnvironmentsFunc func(ctx context.Context, orgID string) ([]*modkit.Environment, error)
@@ -95,8 +96,12 @@ func (c *Core) ListAgents(context.Context, string, string) ([]modkit.Agent, erro
 	panic("gwtest.Core: ListAgents")
 }
 
-func (c *Core) GetAgent(context.Context, string, string) (modkit.Agent, error) {
-	panic("gwtest.Core: GetAgent")
+// GetAgent returns GetAgentByIDFunc's agent; it panics when the func is unset.
+func (c *Core) GetAgent(ctx context.Context, orgID, agentID string) (modkit.Agent, error) {
+	if c.GetAgentByIDFunc == nil {
+		panic("gwtest.Core: GetAgent")
+	}
+	return value(c.GetAgentByIDFunc(ctx, orgID, agentID))
 }
 
 func (c *Core) LockAgent(context.Context, *gorm.DB, string, string) (modkit.Agent, error) {

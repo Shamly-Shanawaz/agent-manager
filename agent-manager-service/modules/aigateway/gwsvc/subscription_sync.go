@@ -79,38 +79,52 @@ func ToGatewaySubscription(apiID string, s subplanv1.Subscription) GatewaySubscr
 
 // ArtifactKindOf maps a subscription's artifact kind (as portals and gateways name it) to this module's.
 func ArtifactKindOf(kind string) (string, bool) {
-	if kind == subplanv1.ArtifactKindMCP {
+	switch kind {
+	case subplanv1.ArtifactKindMCP:
 		return gwmodels.KindMCPProxy, true
+	case subplanv1.ArtifactKindAgent:
+		return gwmodels.KindAgent, true
 	}
 	return "", false
 }
 
-// SubscriptionArtifacts finds what gateways know an MCP proxy's subscriptions by. A gateway doesn't hold the
-// proxy itself: it holds one deployed artifact per endpoint and environment, so a subscription to the proxy
-// is sent once for each deployed artifact.
+// SubscriptionArtifacts finds what gateways know an artifact's subscriptions by. A gateway doesn't hold an MCP
+// proxy or an agent itself: it holds one deployed artifact per endpoint (an agent has one) and environment, so a
+// subscription is sent once for each deployed artifact.
 type SubscriptionArtifacts interface {
-	// DeployedArtifactIDs lists the IDs of the artifacts the proxy is deployed as; empty when the organization
-	// has no such proxy or it isn't deployed.
+	// DeployedArtifactIDs lists the IDs of the artifacts the MCP proxy or agent is deployed as; empty when the
+	// organization has no such artifact or it isn't deployed.
 	DeployedArtifactIDs(ctx context.Context, orgID, kind, handle string) ([]string, error)
 	// DeployedProxies lists the handles of the organization's MCP proxies that are deployed, as subscriptions
 	// name their artifact (subplanv1.ArtifactKindMCP).
 	DeployedProxies(ctx context.Context, orgID string) ([]string, error)
-	// ProxyOf finds the proxy a deployed artifact (or the proxy's own artifact) belongs to: its kind as
-	// subscriptions name it, and its handle. found is false for an artifact that takes no subscriptions.
+	// DeployedAgents lists the organization's agents that the gateway serves (that have an A2A proxy), by
+	// subplanv1.AgentHandle, as subscriptions name them (subplanv1.ArtifactKindAgent).
+	DeployedAgents(ctx context.Context, orgID string) ([]string, error)
+	// ProxyOf finds the MCP proxy or agent a deployed artifact (or an MCP proxy's own artifact) belongs to: its
+	// kind as subscriptions name it, and its handle. found is false for an artifact that takes no subscriptions.
 	ProxyOf(ctx context.Context, orgID, artifactID string) (kind, handle string, found bool, err error)
 }
 
-type subscriptionArtifacts struct{ db *gorm.DB }
+type subscriptionArtifacts struct {
+	db *gorm.DB
+	// core names agents: the module's rows hold an agent's id, subscriptions its project and name.
+	core modkit.CoreAPI
+}
 
-// NewSubscriptionArtifacts returns the lookup over the module's MCP proxy deployments.
-func NewSubscriptionArtifacts(db *gorm.DB) SubscriptionArtifacts {
-	return subscriptionArtifacts{db: db}
+// NewSubscriptionArtifacts returns the lookup over the module's MCP proxy deployments and A2A proxies. Without
+// core, agents take no subscriptions.
+func NewSubscriptionArtifacts(db *gorm.DB, core modkit.CoreAPI) SubscriptionArtifacts {
+	return subscriptionArtifacts{db: db, core: core}
 }
 
 func (a subscriptionArtifacts) DeployedArtifactIDs(ctx context.Context, orgID, kind, handle string) ([]string, error) {
 	ownKind, ok := ArtifactKindOf(kind)
 	if !ok {
 		return nil, nil
+	}
+	if ownKind == gwmodels.KindAgent {
+		return a.agentArtifactIDs(ctx, orgID, handle)
 	}
 	var ids []string
 	if err := a.db.WithContext(ctx).Raw(`SELECT ee.artifact_id FROM mod_ai_gateway_mcp_proxy_endpoint_environments ee `+
@@ -133,6 +147,61 @@ func (a subscriptionArtifacts) DeployedProxies(ctx context.Context, orgID string
 	return handles, nil
 }
 
+// agentArtifactIDs lists the artifacts of the agent named by an AgentHandle: one per proxied environment.
+func (a subscriptionArtifacts) agentArtifactIDs(ctx context.Context, orgID, handle string) ([]string, error) {
+	project, name, ok := subplanv1.SplitAgentHandle(handle)
+	if !ok || a.core == nil {
+		return nil, nil
+	}
+	agent, err := a.core.GetAgentByName(ctx, orgID, project, name)
+	if errors.Is(err, modkit.ErrNotFound) || (err == nil && agent.ProjectName != "" && agent.ProjectName != project) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find agent %s: %w", handle, err)
+	}
+	var ids []string
+	if err := a.db.WithContext(ctx).Raw(`SELECT artifact_id FROM mod_ai_gateway_a2a_proxies `+
+		`WHERE org_id = ? AND agent_id = ? ORDER BY artifact_id`, orgID, agent.ID).Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("list the deployments of agent %s: %w", handle, err)
+	}
+	return ids, nil
+}
+
+func (a subscriptionArtifacts) DeployedAgents(ctx context.Context, orgID string) ([]string, error) {
+	if a.core == nil {
+		return nil, nil
+	}
+	var agentIDs []string
+	if err := a.db.WithContext(ctx).Raw(`SELECT DISTINCT agent_id FROM mod_ai_gateway_a2a_proxies `+
+		`WHERE org_id = ? ORDER BY agent_id`, orgID).Scan(&agentIDs).Error; err != nil {
+		return nil, fmt.Errorf("list the proxied agents of organization %s: %w", orgID, err)
+	}
+	handles := make([]string, 0, len(agentIDs))
+	for _, id := range agentIDs {
+		handle, found, err := a.agentHandle(ctx, orgID, id)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			handles = append(handles, handle)
+		}
+	}
+	return handles, nil
+}
+
+// agentHandle names the agent with this id as subscriptions do; found is false once the agent is gone.
+func (a subscriptionArtifacts) agentHandle(ctx context.Context, orgID, agentID string) (string, bool, error) {
+	agent, err := a.core.GetAgent(ctx, orgID, agentID)
+	if errors.Is(err, modkit.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("find agent %s: %w", agentID, err)
+	}
+	return subplanv1.AgentHandle(agent.ProjectName, agent.Name), true, nil
+}
+
 func (a subscriptionArtifacts) ProxyOf(ctx context.Context, orgID, artifactID string) (string, string, bool, error) {
 	var handles []string
 	if err := a.db.WithContext(ctx).Raw(`SELECT a.handle FROM mod_ai_gateway_artifacts a `+
@@ -141,10 +210,25 @@ func (a subscriptionArtifacts) ProxyOf(ctx context.Context, orgID, artifactID st
 		orgID, gwmodels.KindMCPProxy, artifactID, artifactID).Scan(&handles).Error; err != nil {
 		return "", "", false, fmt.Errorf("find the MCP proxy of artifact %s: %w", artifactID, err)
 	}
-	if len(handles) == 0 {
+	if len(handles) > 0 {
+		return subplanv1.ArtifactKindMCP, handles[0], true, nil
+	}
+	if a.core == nil {
 		return "", "", false, nil
 	}
-	return subplanv1.ArtifactKindMCP, handles[0], true, nil
+	var agentIDs []string
+	if err := a.db.WithContext(ctx).Raw(`SELECT agent_id FROM mod_ai_gateway_a2a_proxies `+
+		`WHERE org_id = ? AND artifact_id = ? LIMIT 1`, orgID, artifactID).Scan(&agentIDs).Error; err != nil {
+		return "", "", false, fmt.Errorf("find the agent of artifact %s: %w", artifactID, err)
+	}
+	if len(agentIDs) == 0 {
+		return "", "", false, nil
+	}
+	handle, found, err := a.agentHandle(ctx, orgID, agentIDs[0])
+	if err != nil || !found {
+		return "", "", false, err
+	}
+	return subplanv1.ArtifactKindAgent, handle, true, nil
 }
 
 // GatewaySubscriptionID is the ID a gateway keeps a subscription under for one deployed artifact: the
@@ -243,18 +327,29 @@ func sendPlanOf(ctx context.Context, source subplanv1.Source, planGateways PlanG
 	return planGateways.PlanChanged(ctx, orgID, subplanv1.Created, p)
 }
 
-// SubscribedPlans keeps the plans that a subscription to one of the organization's deployed MCP proxies is
-// on: the plans gateways pull. Subscriptions of every status count, since a gateway holds them all.
+// SubscribedPlans keeps the plans that a subscription to one of the organization's deployed MCP proxies or
+// agents is on: the plans gateways pull. Subscriptions of every status count, since a gateway holds them all.
 func SubscribedPlans(ctx context.Context, source subplanv1.Source, artifacts SubscriptionArtifacts, orgID string,
 	plans []subplanv1.Plan,
 ) ([]subplanv1.Plan, error) {
-	handles, err := artifacts.DeployedProxies(ctx, orgID)
+	proxies, err := artifacts.DeployedProxies(ctx, orgID)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := source.SubscribedPlanIDs(ctx, orgID, subplanv1.ArtifactKindMCP, handles)
+	ids, err := source.SubscribedPlanIDs(ctx, orgID, subplanv1.ArtifactKindMCP, proxies)
 	if err != nil {
 		return nil, fmt.Errorf("listing the subscribed plans: %w", err)
+	}
+	agents, err := artifacts.DeployedAgents(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	if len(agents) > 0 {
+		agentPlanIDs, err := source.SubscribedPlanIDs(ctx, orgID, subplanv1.ArtifactKindAgent, agents)
+		if err != nil {
+			return nil, fmt.Errorf("listing the plans subscribed to on agents: %w", err)
+		}
+		ids = append(ids, agentPlanIDs...)
 	}
 	subscribed := make(map[string]bool, len(ids))
 	for _, id := range ids {
@@ -269,7 +364,7 @@ func SubscribedPlans(ctx context.Context, source subplanv1.Source, artifacts Sub
 	return out, nil
 }
 
-// replaySubscriptions writes, in tx, the subscriptions to the MCP proxy that the deployed artifact belongs to, each
+// replaySubscriptions writes, in tx, the subscriptions to the MCP proxy or agent that the deployed artifact belongs to, each
 // preceded by its plan (once per plan), as events for the one gateway that serves the artifact.
 func replaySubscriptions(ctx context.Context, tx *gorm.DB, source subplanv1.Source, artifacts SubscriptionArtifacts,
 	events *GatewayEventsService, p gwmodels.Placement,
@@ -313,8 +408,8 @@ func replaySubscriptions(ctx context.Context, tx *gorm.DB, source subplanv1.Sour
 		}
 	}
 	if len(subs) > 0 {
-		slog.InfoContext(ctx, "Subscriptions sent to the gateway that now serves an MCP proxy deployment",
-			"orgId", p.OUID, "proxy", handle, "apiId", apiID, "gatewayId", gatewayID, "subscriptions", len(subs),
+		slog.InfoContext(ctx, "Subscriptions sent to the gateway that now serves a deployment",
+			"orgId", p.OUID, "kind", kind, "artifact", handle, "apiId", apiID, "gatewayId", gatewayID, "subscriptions", len(subs),
 			"plans", len(sentPlans))
 	}
 	return nil

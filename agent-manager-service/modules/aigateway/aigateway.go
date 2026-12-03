@@ -188,13 +188,13 @@ func (module) Activate(_ context.Context, rt modkit.Runtime) error {
 			gwsvc.NewGatewayEventsService(gw.EventHub))
 		// Each change is pushed to the organization's gateways, for the MCP proxy it is to, after its plan.
 		rt.Subscribe(source.SubscriptionChangeEvent(), gwsvc.SubscriptionChangeHandler(gw.SubscriptionPlans.Source,
-			gwsvc.NewSubscriptionArtifacts(rt.DB()), broadcaster, broadcaster))
+			gwsvc.NewSubscriptionArtifacts(rt.DB(), rt.Core()), broadcaster, broadcaster))
 	}
 	rt.Provide(mcpcatalogv1.ID, gwsvc.NewMCPCatalog(gw.MCPProxyService))
 	// A2A agents as the gateway serves them, for the AI Hub to publish to API portals.
 	rt.Provide(agentcatalogv1.ID, gwsvc.NewAgentCatalog(rt.Core(), gwrepo.NewGatewayRepo(rt.DB()),
 		gwrepo.NewA2AProxyRepository(rt.DB(), rt.Core(), gw.Secrets), gwrepo.NewA2AAgentCardRepository(rt.DB()),
-		gwsvc.NewAgentPlans(rt.DB(), rt.Core(), gw.SubscriptionPlans)))
+		gwsvc.NewAgentPlans(rt.DB(), rt.Core(), gw.SubscriptionPlans, nil)))
 	if gw.MCPProxyService != nil {
 		// A module that keeps state about MCP proxies (the AI Hub's portal listings) is told when one goes,
 		// through mcp.deletion/v1, looked up on every delete so the active set can change.
@@ -239,6 +239,7 @@ func build(rt modkit.Runtime) (*gwwire.Gateway, error) {
 	// before anything reads them (see gwsvc.SetGatewayManifestCacheBackend).
 	gwsvc.SetGatewayManifestCacheBackend(gwwire.ProvideGatewayManifestCacheBackend(settings))
 	gwsvc.SetAgentCORSDefaults(settings.AgentCORS)
+	gwsvc.SetAgentSubscriptions(settings.AgentSubscriptions)
 	gw, err := gwwire.Initialize(rt.DB(), rt.Logger(), rt.Core(), settings)
 	if err != nil {
 		return nil, err

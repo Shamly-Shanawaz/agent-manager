@@ -137,6 +137,9 @@ func (f fakeDeployments) DeployedProxies(context.Context, string) ([]string, err
 	return handles, nil
 }
 
+// DeployedAgents: the fake holds MCP proxies only.
+func (fakeDeployments) DeployedAgents(context.Context, string) ([]string, error) { return nil, nil }
+
 func (f fakeDeployments) ProxyOf(_ context.Context, _, artifactID string) (string, string, bool, error) {
 	for handle, ids := range f {
 		for _, id := range ids {

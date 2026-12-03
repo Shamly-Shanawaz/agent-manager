@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +44,17 @@ type Settings struct {
 	Failure              Failure
 	// AgentCORS is the CORS policy an agent's gateway route gets unless its settings say otherwise.
 	AgentCORS CORS
+	// AgentSubscriptions turns on subscriptions to agents at the gateway.
+	AgentSubscriptions AgentSubscriptions
+}
+
+// AgentSubscriptions makes the gateway require a subscription to an agent that offers subscription plans: its
+// route gets subscription-validation at PolicyVersion, after its authentication. Off by default, because a gateway
+// that doesn't take subscriptions on agents refuses every call once the policy is on.
+type AgentSubscriptions struct {
+	Enabled bool
+	// PolicyVersion is the subscription-validation version the gateway ships, as "v<major>".
+	PolicyVersion string
 }
 
 // DefaultGateway registers one gateway at startup, so a bundled gateway connects with no manual step. An empty
@@ -185,12 +197,19 @@ func Load(get func(key string) string) (Settings, error) {
 			AllowHeaders:     r.str("AGENT_CORS_ALLOWED_HEADERS", "authorization,Content-Type,Origin,X-API-Key"),
 			AllowCredentials: r.boolean("AGENT_CORS_ALLOW_CREDENTIALS", false),
 		},
+		AgentSubscriptions: AgentSubscriptions{
+			Enabled:       r.boolean("AGENT_SUBSCRIPTIONS_ENABLED", false),
+			PolicyVersion: r.str("AGENT_SUBSCRIPTION_POLICY_VERSION", "v1"),
+		},
 	}
 	s.check(&r)
 	return s, errors.Join(r.errs...)
 }
 
 func (s Settings) check(r *reader) {
+	if v := s.AgentSubscriptions.PolicyVersion; !policyMajorVersion.MatchString(v) {
+		r.fail("%sAGENT_SUBSCRIPTION_POLICY_VERSION must be a major version such as v1, not %q", envPrefix, v)
+	}
 	if g := s.DefaultGateway; g.Name != "" && (g.Vhost == "" || (g.Token == "" && g.TokenFile == "")) {
 		r.fail("%sDEFAULT_GATEWAY_NAME needs %sDEFAULT_GATEWAY_VHOST and %sDEFAULT_GATEWAY_TOKEN or %sDEFAULT_GATEWAY_TOKEN_FILE",
 			envPrefix, envPrefix, envPrefix, envPrefix)
@@ -295,3 +314,6 @@ func (r *reader) boolean(key string, def bool) bool {
 	}
 	return b
 }
+
+// policyMajorVersion is a gateway policy version as an artifact names it: "v" and a major number.
+var policyMajorVersion = regexp.MustCompile(`^v[0-9]+$`)

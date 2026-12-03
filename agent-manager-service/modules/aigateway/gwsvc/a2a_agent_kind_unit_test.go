@@ -111,7 +111,7 @@ func goldenA2AKind(t *testing.T, proxy *gwmodels.A2AProxy, fetcher A2ACardFetche
 		GetFunc: func(context.Context, string, string, string, string) (*gwmodels.AgentConfig, error) { return cfg, nil },
 	}
 	oc := &gwtest.Core{}
-	return NewA2AAgentKind(nil, sentinelTx, NewPlatformAgentExposures(exposures, nil, oc), proxies, cards, nil, configs, oc, fetcher, nil, nil, goldenA2ASecrets(t), testLogger())
+	return NewA2AAgentKind(nil, sentinelTx, NewPlatformAgentExposures(exposures, nil, oc), proxies, cards, nil, configs, oc, fetcher, nil, nil, goldenA2ASecrets(t), testLogger(), nil)
 }
 
 func goldenA2AArtifact() gwmodels.ArtifactRef {
@@ -161,7 +161,7 @@ func TestA2AAgentKindTargetsReadThroughTheSavesTransaction(t *testing.T) {
 		assert.Same(t, txSentinel, tx)
 		return txGateways
 	}}
-	kind := NewA2AAgentKind(nil, nil, NewPlatformAgentExposures(nil, pool, nil), nil, nil, nil, nil, nil, nil, nil, nil, gwtest.NewSecrets(), testLogger())
+	kind := NewA2AAgentKind(nil, nil, NewPlatformAgentExposures(nil, pool, nil), nil, nil, nil, nil, nil, nil, nil, nil, gwtest.NewSecrets(), testLogger(), nil)
 
 	gateway, ok, err := kind.Targets(gwtx.With(context.Background(), txSentinel), reconcile.Record{
 		ArtifactRef:     gwmodels.ArtifactRef{OUID: "ou-1", ArtifactUUID: uuid.New(), Kind: gwmodels.KindAgent},

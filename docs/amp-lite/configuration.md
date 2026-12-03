@@ -274,6 +274,8 @@ modules:
 | `agent_cors_allowed_methods` | `MODULE_AI_GATEWAY_AGENT_CORS_ALLOWED_METHODS` | `GET,POST,PUT,DELETE,PATCH,OPTIONS` | CORS methods an agent's gateway route allows. |
 | `agent_cors_allowed_headers` | `MODULE_AI_GATEWAY_AGENT_CORS_ALLOWED_HEADERS` | `authorization,Content-Type,Origin,X-API-Key` | CORS headers an agent's gateway route allows. |
 | `agent_cors_allow_credentials` | `MODULE_AI_GATEWAY_AGENT_CORS_ALLOW_CREDENTIALS` | `false` | Whether an agent's gateway route allows credentials. |
+| `agent_subscriptions_enabled` | `MODULE_AI_GATEWAY_AGENT_SUBSCRIPTIONS_ENABLED` | `false` | Whether an agent that offers subscription plans requires a subscription at the gateway (subscription-validation on its route). Needs a gateway that takes subscriptions on agents. |
+| `agent_subscription_policy_version` | `MODULE_AI_GATEWAY_AGENT_SUBSCRIPTION_POLICY_VERSION` | `v1` | The subscription-validation major version agents' routes get, as the gateway ships it. |
 | `controlplane_host` | `MODULE_AI_GATEWAY_CONTROLPLANE_HOST` |  | amp init: host:port of Agent Manager's gateway listener, written into the gateway's config.toml. |
 | `admin_password` | `MODULE_AI_GATEWAY_ADMIN_PASSWORD` |  | amp init: the gateway's admin password; generated and kept when unset. **Secret.** |
 | `amp_jwks_url` | `MODULE_AI_GATEWAY_AMP_JWKS_URL` |  | amp init: Agent Manager's key set, which the gateway validates agent tokens with. |

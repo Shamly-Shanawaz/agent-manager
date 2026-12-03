@@ -62,7 +62,7 @@ func agentPlansFixture(t *testing.T, withPlans bool) (*AgentPlans, *gorm.DB, str
 			}, true
 		})
 	}
-	return NewAgentPlans(db, core, plans), db, org, agentID
+	return NewAgentPlans(db, core, plans, nil), db, org, agentID
 }
 
 func TestAgentPlans(t *testing.T) {

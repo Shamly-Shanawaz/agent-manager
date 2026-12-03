@@ -51,6 +51,8 @@ var settings = []modkit.Setting{
 	{Key: "AGENT_CORS_ALLOWED_METHODS", Default: "GET,POST,PUT,DELETE,PATCH,OPTIONS", Description: "CORS methods an agent's gateway route allows."},
 	{Key: "AGENT_CORS_ALLOWED_HEADERS", Default: "authorization,Content-Type,Origin,X-API-Key", Description: "CORS headers an agent's gateway route allows."},
 	{Key: "AGENT_CORS_ALLOW_CREDENTIALS", Default: "false", Description: "Whether an agent's gateway route allows credentials."},
+	{Key: "AGENT_SUBSCRIPTIONS_ENABLED", Default: "false", Description: "Whether an agent that offers subscription plans requires a subscription at the gateway (subscription-validation on its route). Needs a gateway that takes subscriptions on agents."},
+	{Key: "AGENT_SUBSCRIPTION_POLICY_VERSION", Default: "v1", Description: "The subscription-validation major version agents' routes get, as the gateway ships it."},
 	{Key: "CONTROLPLANE_HOST", Description: "amp init: host:port of Agent Manager's gateway listener, written into the gateway's config.toml."},
 	{Key: "ADMIN_PASSWORD", Description: "amp init: the gateway's admin password; generated and kept when unset.", Secret: true},
 	{Key: "AMP_JWKS_URL", Description: "amp init: Agent Manager's key set, which the gateway validates agent tokens with."},
