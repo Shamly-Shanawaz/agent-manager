@@ -99,8 +99,13 @@ export const resourceListingPlugin: PluginManifest = {
         path: orgNav.projects.children.agentListing.path,
         wildPath: orgNav.projects.children.agentListing.path,
       },
-      // Stays highlighted inside any agent of the project.
-      activePaths: [orgNav.projects.children.agents.wildPath, orgNav.orgAgents.path],
+      // Stays highlighted inside any agent of the project, and on an agent's listing
+      // page on a portal (where it is published).
+      activePaths: [
+        orgNav.projects.children.agents.wildPath,
+        orgNav.orgAgents.path,
+        orgNav.apiPortals.children.agentPortalListing.path,
+      ],
     },
   ],
 };

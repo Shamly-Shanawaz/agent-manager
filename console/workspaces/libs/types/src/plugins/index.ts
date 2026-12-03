@@ -172,6 +172,11 @@ export interface PluginNavItemContribution extends PluginContributionBase {
   /** Extra URL patterns that also highlight the item (e.g. an edit page). */
   activePaths?: string[];
   /**
+   * URL patterns under the item's route that belong to another item, so they don't
+   * highlight this one (e.g. a page another item claims with `activePaths`).
+   */
+  inactivePaths?: string[];
+  /**
    * Shell-defined slot to place the item in.
    *
    * The left navigation is one fixed menu that does not change with the
@@ -258,6 +263,8 @@ export interface PluginPanelContribution extends PluginContributionBase {
    * honour it.
    */
   width?: "full" | "half";
+  /** The tab's name, at mount points that show each panel as a tab. */
+  label?: string;
 }
 
 /** What a resource-summary card shows, from its `useSummary` hook. */
@@ -344,6 +351,12 @@ export const PLUGIN_MOUNT_POINTS = {
    * SetupAgentStepsPanelProps.
    */
   setupAgentSteps: "setup-agent-steps",
+  /**
+   * An organization MCP server's page: tabs other modules add after the
+   * server's own (e.g. Publish). Each panel is one tab named by its `label`.
+   * Props: MCPProxyPanelProps.
+   */
+  mcpProxyTabs: "mcp-proxy-tabs",
 } as const;
 
 export type PluginContribution =

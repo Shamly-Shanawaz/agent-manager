@@ -1,0 +1,197 @@
+// Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+//
+// Choreo Labs LLC licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+package gwsvc
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/wso2/agent-manager/agent-manager-service/modkit"
+	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/agentcatalogv1"
+	"github.com/wso2/agent-manager/agent-manager-service/modules/aigateway/gwmodels"
+	"github.com/wso2/agent-manager/agent-manager-service/modules/aigateway/gwrepo"
+	"github.com/wso2/agent-manager/agent-manager-service/modules/aigateway/gwrepo/gwrepomocks"
+	"github.com/wso2/agent-manager/agent-manager-service/modules/aigateway/gwtest"
+)
+
+const (
+	catalogTestOrg   = "org-1"
+	catalogTestEnvID = "6f1c2c3e-5d4a-4e7b-9c10-2a6f3e9d1b77"
+	catalogTestAgent = "8b1f2c3e-5d4a-4e7b-9c10-2a6f3e9d1b77"
+)
+
+const gatewayCard = `{"name":"Invoice Triage","version":"1.2.0",
+	"supportedInterfaces":[{"url":"https://gw.example.com/triage","protocolBinding":"JSONRPC"}]}`
+
+type agentCatalogFixture struct {
+	agent    modkit.Agent
+	agentErr error
+	proxyErr error
+	gateway  *gwmodels.Gateway
+	card     *gwmodels.A2AAgentCard
+	cardErr  error
+}
+
+func (f agentCatalogFixture) catalog() *AgentCatalog {
+	core := &gwtest.Core{
+		GetAgentFunc: func(context.Context, string, string, string) (*modkit.Agent, error) {
+			if f.agentErr != nil {
+				return nil, f.agentErr
+			}
+			a := f.agent
+			return &a, nil
+		},
+		GetProjectFunc: func(context.Context, string, string) (*modkit.Project, error) {
+			return &modkit.Project{Name: "finance"}, nil
+		},
+		GetEnvironmentFunc: func(context.Context, string, string) (*modkit.Environment, error) {
+			return &modkit.Environment{ID: catalogTestEnvID, Name: gwmodels.DefaultEnvironmentName}, nil
+		},
+	}
+	gateways := &gwrepomocks.GatewayRepositoryMock{
+		ListWithFiltersFunc: func(gwrepo.GatewayFilterOptions) ([]*gwmodels.Gateway, error) {
+			if f.gateway == nil {
+				return nil, nil
+			}
+			return []*gwmodels.Gateway{f.gateway}, nil
+		},
+	}
+	proxies := &gwrepomocks.A2AProxyRepositoryMock{
+		GetByEnvUUIDFunc: func(context.Context, string, string, string, uuid.UUID) (*gwmodels.A2AProxy, error) {
+			if f.proxyErr != nil {
+				return nil, f.proxyErr
+			}
+			return &gwmodels.A2AProxy{}, nil
+		},
+	}
+	cards := &gwrepomocks.A2AAgentCardRepositoryMock{
+		GetFunc: func(context.Context, string, string, string, string) (*gwmodels.A2AAgentCard, error) {
+			if f.cardErr != nil {
+				return nil, f.cardErr
+			}
+			return f.card, nil
+		},
+	}
+	return NewAgentCatalog(core, gateways, proxies, cards)
+}
+
+func exposedAgentFixture() agentCatalogFixture {
+	return agentCatalogFixture{
+		agent:   modkit.Agent{ID: catalogTestAgent, Name: "triage", DisplayName: "Invoice Triage", Provisioning: "external"},
+		gateway: &gwmodels.Gateway{Vhost: "https://gw.example.com"},
+		card:    &gwmodels.A2AAgentCard{Card: json.RawMessage(gatewayCard), CardHash: "h1"},
+	}
+}
+
+func TestAgentCatalogDescribe(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("an agent with an A2A proxy and its gateway card", func(t *testing.T) {
+		got, err := exposedAgentFixture().catalog().Describe(ctx, catalogTestOrg, "finance", "triage")
+		if err != nil {
+			t.Fatalf("Describe: %v", err)
+		}
+		if got.ID != catalogTestAgent || got.ProjectName != "finance" || got.Name != "triage" || got.DisplayName != "Invoice Triage" {
+			t.Errorf("unexpected agent: %+v", got)
+		}
+		if got.URL != "https://gw.example.com/triage" {
+			t.Errorf("URL = %q", got.URL)
+		}
+		if got.CardURL != "https://gw.example.com/triage/.well-known/agent-card.json" {
+			t.Errorf("CardURL = %q", got.CardURL)
+		}
+		if string(got.Card) != gatewayCard || got.CardHash != "h1" {
+			t.Errorf("card not returned as stored: %s %q", got.Card, got.CardHash)
+		}
+	})
+
+	t.Run("an unknown agent", func(t *testing.T) {
+		f := exposedAgentFixture()
+		f.agentErr = modkit.ErrNotFound
+		if _, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "nope"); !errors.Is(err, agentcatalogv1.ErrNotFound) {
+			t.Fatalf("err = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("a blank name", func(t *testing.T) {
+		if _, err := exposedAgentFixture().catalog().Describe(ctx, catalogTestOrg, "finance", " "); !errors.Is(err, agentcatalogv1.ErrNotFound) {
+			t.Fatalf("err = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("an agent that does not serve A2A", func(t *testing.T) {
+		f := exposedAgentFixture()
+		f.agent.Provisioning = "internal"
+		if _, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "triage"); !errors.Is(err, agentcatalogv1.ErrNotA2A) {
+			t.Fatalf("err = %v, want ErrNotA2A", err)
+		}
+	})
+
+	t.Run("an agent without an A2A proxy is not exposed", func(t *testing.T) {
+		f := exposedAgentFixture()
+		f.proxyErr = gwrepo.ErrA2AProxyNotFound
+		got, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "triage")
+		if !errors.Is(err, agentcatalogv1.ErrNotExposed) {
+			t.Fatalf("err = %v, want ErrNotExposed", err)
+		}
+		if got == nil || got.ID != catalogTestAgent || got.URL != "" || got.Card != nil {
+			t.Errorf("want the agent without URL or card, got %+v", got)
+		}
+	})
+
+	t.Run("no ingress gateway", func(t *testing.T) {
+		f := exposedAgentFixture()
+		f.gateway = nil
+		if _, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "triage"); !errors.Is(err, agentcatalogv1.ErrNotExposed) {
+			t.Fatalf("err = %v, want ErrNotExposed", err)
+		}
+	})
+
+	t.Run("card not fetched yet", func(t *testing.T) {
+		f := exposedAgentFixture()
+		f.cardErr = gwrepo.ErrA2AAgentCardNotFound
+		got, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "triage")
+		if !errors.Is(err, agentcatalogv1.ErrCardNotReady) {
+			t.Fatalf("err = %v, want ErrCardNotReady", err)
+		}
+		if got == nil || got.URL == "" || got.Card != nil {
+			t.Errorf("want the URLs without a card, got %+v", got)
+		}
+	})
+
+	t.Run("card still the agent's own copy", func(t *testing.T) {
+		f := exposedAgentFixture()
+		f.card = &gwmodels.A2AAgentCard{Card: json.RawMessage(
+			`{"supportedInterfaces":[{"url":"https://agent.internal/triage","protocolBinding":"JSONRPC"}]}`)}
+		if _, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "triage"); !errors.Is(err, agentcatalogv1.ErrCardNotReady) {
+			t.Fatalf("err = %v, want ErrCardNotReady", err)
+		}
+	})
+
+	t.Run("card with one interface off the gateway", func(t *testing.T) {
+		f := exposedAgentFixture()
+		f.card = &gwmodels.A2AAgentCard{Card: json.RawMessage(`{"supportedInterfaces":[
+			{"url":"https://gw.example.com/triage"},{"url":"https://agent.internal/triage"}]}`)}
+		if _, err := f.catalog().Describe(ctx, catalogTestOrg, "finance", "triage"); !errors.Is(err, agentcatalogv1.ErrCardNotReady) {
+			t.Fatalf("err = %v, want ErrCardNotReady", err)
+		}
+	})
+}

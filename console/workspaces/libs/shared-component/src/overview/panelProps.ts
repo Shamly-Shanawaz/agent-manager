@@ -16,6 +16,8 @@
  * under the License.
  */
 
+import type { MCPProxy } from "@agent-management-platform/types";
+
 /**
  * Props for panels at PLUGIN_MOUNT_POINTS.agentOverviewEnvironment. Modules
  * contribute overview sections for the data they own; acp-core's agent
@@ -35,4 +37,13 @@ export interface AgentOverviewPanelProps {
 export interface ProjectOverviewPanelProps {
   orgId: string;
   projectId: string;
+}
+
+/**
+ * Props for tabs at PLUGIN_MOUNT_POINTS.mcpProxyTabs. The AI Gateway's MCP
+ * server page renders them for an organization MCP server.
+ */
+export interface MCPProxyPanelProps {
+  orgId: string;
+  proxy: MCPProxy;
 }

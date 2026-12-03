@@ -149,3 +149,18 @@ func TestActivationOrderReportsCycles(t *testing.T) {
 		t.Fatalf("got cycles %v", cycles)
 	}
 }
+
+func TestActivationOrderAllowsMutualOptionalUse(t *testing.T) {
+	c := map[string]modkit.Manifest{
+		"gateway": {Name: "gateway", CoreAPI: modkit.CoreAPIVersion, Optional: []string{"guard/v1"}, Provides: []string{"catalog/v1"}},
+		"portal":  {Name: "portal", CoreAPI: modkit.CoreAPIVersion, Optional: []string{"catalog/v1"}, Provides: []string{"guard/v1"}},
+		"plain":   mf("plain", nil, nil),
+	}
+	got, cycles := ActivationOrder([]string{"portal", "gateway", "plain"}, c)
+	if cycles != nil {
+		t.Fatalf("a loop of optional uses is not a cycle, got %v", cycles)
+	}
+	if len(got) != 3 {
+		t.Fatalf("every module must be ordered, got %v", got)
+	}
+}

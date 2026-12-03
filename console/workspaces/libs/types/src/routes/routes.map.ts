@@ -90,11 +90,6 @@ export const rootRouteMap: AppRoute = {
                     index: true,
                     children: {},
                 },
-                apiPortal: {
-                    path: 'api-portal',
-                    index: true,
-                    children: {},
-                },
                 profile: {
                     path: 'profile',
                     index: true,
@@ -260,6 +255,39 @@ export const rootRouteMap: AppRoute = {
                                     },
                                 },
                             },
+                        },
+                    },
+                },
+                apiPortals: {
+                    path: 'api-portals',
+                    index: true,
+                    children: {
+                        create: {
+                            path: 'create',
+                            index: true,
+                            children: {},
+                        },
+                        view: {
+                            path: ':portalHandle',
+                            index: true,
+                            children: {},
+                        },
+                        edit: {
+                            path: ':portalHandle/edit',
+                            index: true,
+                            children: {},
+                        },
+                        // An MCP server's listing on one portal: its draft, publish and unpublish.
+                        mcpProxyListing: {
+                            path: ':portalHandle/mcp-proxies/:proxyId',
+                            index: true,
+                            children: {},
+                        },
+                        // An A2A agent's listing on one portal: its draft, publish and unpublish.
+                        agentPortalListing: {
+                            path: ':portalHandle/projects/:projectId/agents/:agentId',
+                            index: true,
+                            children: {},
                         },
                     },
                 },
@@ -462,6 +490,12 @@ export const rootRouteMap: AppRoute = {
                                         },
                                         security: {
                                             path: "security",
+                                            index: true,
+                                            children: {},
+                                        },
+                                        // Publishing the agent to portals (AI Hub module).
+                                        publish: {
+                                            path: "publish",
                                             index: true,
                                             children: {},
                                         },

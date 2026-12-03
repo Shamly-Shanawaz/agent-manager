@@ -38,6 +38,7 @@ type MutationAction =
   | "create"
   | "delete"
   | "deploy"
+  | "deprecate"
   | "generate"
   | "promote"
   | "publish"
@@ -77,6 +78,7 @@ const SUCCESS_VERB_MAP: Record<MutationAction, string> = {
   create: "created",
   delete: "deleted",
   deploy: "deployed",
+  deprecate: "deprecated",
   generate: "generated",
   promote: "promoted",
   publish: "published",
@@ -416,13 +418,14 @@ export function useApiMutation<
       onSuccess?.(data, variables, onMutateResult, context);
     },
     onError: (error, variables, onMutateResult, context) => {
-      if (
-        showError &&
+      // An expired session is handled even when the caller shows errors itself
+      // (showError: false): that only turns off the toast.
+      const handled =
         // A mutation is only aborted by its caller, on purpose: not an error to show.
-        !isAbortError(error) &&
-        isAuthenticated &&
-        !handleAuthAndExpectedErrors(error, logout, reportSessionExpired)
-      ) {
+        isAbortError(error) ||
+        !isAuthenticated ||
+        handleAuthAndExpectedErrors(error, logout, reportSessionExpired);
+      if (showError && !handled) {
         // Surface an explicit error message when available, preferring a
         // caller-supplied resolver, then the server-provided message (e.g. a
         // CONFLICT explaining a failed delete), then a friendly generic fallback.

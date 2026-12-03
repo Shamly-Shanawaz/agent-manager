@@ -193,7 +193,10 @@ func Dependents(target string, mods map[string]modkit.Manifest, states map[strin
 // ActivationOrder sorts active modules so the providers of the capabilities a
 // module requires or optionally uses activate before it. Modules on a
 // dependency cycle cannot be ordered: they are left out of the order and each
-// cycle is returned as a path that ends where it starts.
+// cycle is returned as a path that ends where it starts. A loop made only of
+// Optional uses is not a cycle: an optional capability is resolved when it is
+// called, not at activation, so such modules activate in name order (two
+// modules may each optionally use the other, like ai-gateway and ai-hub).
 func ActivationOrder(active []string, mods map[string]modkit.Manifest) ([]string, [][]string) {
 	set := map[string]bool{}
 	for _, a := range active {
@@ -208,13 +211,22 @@ func ActivationOrder(active []string, mods map[string]modkit.Manifest) ([]string
 	var order []string
 	var cycles [][]string
 	var stack []string
-	var visit func(string)
-	visit = func(n string) {
+	// optionalIn[i] is whether stack[i] was reached through an optional use.
+	var optionalIn []bool
+	var visit func(n string, optional bool)
+	visit = func(n string, optional bool) {
 		switch color[n] {
 		case done:
 			return
 		case visiting:
 			i := slices.Index(stack, n)
+			allOptional := optional
+			for _, o := range optionalIn[i+1:] {
+				allOptional = allOptional && o
+			}
+			if allOptional {
+				return
+			}
 			cycle := append(append([]string(nil), stack[i:]...), n)
 			for _, m := range cycle {
 				cyclic[m] = true
@@ -224,22 +236,28 @@ func ActivationOrder(active []string, mods map[string]modkit.Manifest) ([]string
 		}
 		color[n] = visiting
 		stack = append(stack, n)
-		deps := append(append([]string(nil), mods[n].Requires...), mods[n].Optional...)
-		for _, c := range deps {
-			for _, p := range providersOf(c, mods) {
-				if set[p] && p != n {
-					visit(p)
+		optionalIn = append(optionalIn, optional)
+		for _, dep := range []struct {
+			caps     []string
+			optional bool
+		}{{mods[n].Requires, false}, {mods[n].Optional, true}} {
+			for _, c := range dep.caps {
+				for _, p := range providersOf(c, mods) {
+					if set[p] && p != n {
+						visit(p, dep.optional)
+					}
 				}
 			}
 		}
 		stack = stack[:len(stack)-1]
+		optionalIn = optionalIn[:len(optionalIn)-1]
 		color[n] = done
 		order = append(order, n)
 	}
 	sorted := append([]string(nil), active...)
 	sort.Strings(sorted)
 	for _, n := range sorted {
-		visit(n)
+		visit(n, false)
 	}
 	out := make([]string, 0, len(order))
 	for _, n := range order {

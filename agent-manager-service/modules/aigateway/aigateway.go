@@ -31,8 +31,11 @@ import (
 	"time"
 
 	"github.com/wso2/agent-manager/agent-manager-service/modkit"
+	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/agentcatalogv1"
 	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/identityv1"
 	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/llmv1"
+	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/mcpcatalogv1"
+	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/mcpdeletionv1"
 	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/mcpv1"
 	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/subplanv1"
 	"github.com/wso2/agent-manager/agent-manager-service/modules/aigateway/gwapi"
@@ -67,9 +70,9 @@ func (module) Manifest() modkit.Manifest {
 		CoreAPI:     modkit.CoreAPIVersion,
 		// The subscriptions its gateways pull, and whose changes it pushes to them with their plans, from the
 		// module that owns them when it is active.
-		Provides:     []string{llmv1.ID, mcpv1.ID},
+		Provides:     []string{llmv1.ID, mcpv1.ID, mcpcatalogv1.ID, agentcatalogv1.ID},
 		Requires:     []string{identityv1.ID},
-		Optional:     []string{subplanv1.ID},
+		Optional:     []string{subplanv1.ID, mcpdeletionv1.ID},
 		Permissions:  perms,
 		RoleGrants:   gwperm.RoleGrants,
 		Events:       gwaudit.Events,
@@ -181,6 +184,19 @@ func (module) Activate(_ context.Context, rt modkit.Runtime) error {
 		// Each change is pushed to the organization's gateways, for the MCP proxy it is to, after its plan.
 		rt.Subscribe(source.SubscriptionChangeEvent(), gwsvc.SubscriptionChangeHandler(gw.SubscriptionPlans.Source,
 			gwsvc.NewSubscriptionArtifacts(rt.DB()), broadcaster, broadcaster))
+	}
+	rt.Provide(mcpcatalogv1.ID, gwsvc.NewMCPCatalog(gw.MCPProxyService))
+	// A2A agents as the gateway serves them, for the AI Hub to publish to API portals.
+	rt.Provide(agentcatalogv1.ID, gwsvc.NewAgentCatalog(rt.Core(), gwrepo.NewGatewayRepo(rt.DB()),
+		gwrepo.NewA2AProxyRepository(rt.DB(), rt.Core(), gw.Secrets), gwrepo.NewA2AAgentCardRepository(rt.DB())))
+	if gw.MCPProxyService != nil {
+		// A module that keeps state about MCP proxies (the AI Hub's portal listings) is told when one goes,
+		// through mcp.deletion/v1, looked up on every delete so the active set can change.
+		gw.MCPProxyService.UseDeleteNotifier(func(ctx context.Context, orgUUID, proxyID string) {
+			if l, ok := modkit.Lookup[mcpdeletionv1.Listener](rt, mcpdeletionv1.ID); ok {
+				l.MCPProxyDeleted(ctx, orgUUID, proxyID)
+			}
+		})
 	}
 	registerHooks(rt, gw.AgentGateway)
 	gwapi.RegisterRoutes(gwapi.NewModuleRouter(rt), gw)

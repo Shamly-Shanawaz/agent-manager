@@ -1,0 +1,118 @@
+/**
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs LLC licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+// Plugin manifest. The shell imports this module eagerly, so it must not import
+// the page components: they are reached only through the dynamic import() in
+// each `load`, which keeps them in the package's own chunk.
+import type { ComponentType } from "react";
+import { Send, Store } from "@wso2/oxygen-ui-icons-react";
+import { useFeatureAccess } from "@agent-management-platform/feature-management";
+import { useRouteAgent } from "@agent-management-platform/api-client";
+import {
+  absoluteRouteMap,
+  PLUGIN_API_VERSION,
+  PLUGIN_MOUNT_POINTS,
+  type PluginActivationState,
+  type PluginManifest,
+} from "@agent-management-platform/types";
+
+const orgNav = absoluteRouteMap.children.org.children;
+const agentEnv =
+  orgNav.projects.children.agents.children.environment.children;
+
+/**
+ * The Publish tab shows for external agents (only those can get an A2A proxy
+ * and so a gateway URL to list) to users who can read publications. Reads the
+ * agent in the URL; the query is shared with the layout's own, so no extra
+ * request.
+ */
+function useAgentPublishActivation(): PluginActivationState {
+  const canRead = useFeatureAccess("api_portal_publications_read");
+  const { data: agent, isLoading } = useRouteAgent();
+  if (!canRead) return false;
+  if (isLoading) return undefined;
+  return agent?.provisioning?.type === "external";
+}
+
+export const apiPortalsPlugin: PluginManifest = {
+  id: "api-portals",
+  name: "Portals",
+  apiVersion: PLUGIN_API_VERSION,
+  contributions: [
+    {
+      // The organization's API portal registry.
+      type: "route",
+      id: "page",
+      level: "org",
+      path: orgNav.apiPortals.path + "/*",
+      load: () => import("./APIPortalsPage").then((m) => ({ default: m.OrgAPIPortals })),
+    },
+    {
+      type: "nav-item",
+      id: "nav",
+      level: "org",
+      section: "infrastructure",
+      order: 20,
+      label: "Portals",
+      icon: Store,
+      route: orgNav.apiPortals,
+      // A listing page belongs to the MCP server or agent being published (as the API
+      // Control Plane's publish page belongs to its API): those items highlight instead.
+      inactivePaths: [
+        orgNav.apiPortals.children.mcpProxyListing.path,
+        orgNav.apiPortals.children.agentPortalListing.path,
+      ],
+      useActivation: () => useFeatureAccess("api_portal_read"),
+    },
+    {
+      // An organization MCP server's page, Publish tab: every portal, the
+      // server's status there and its publish actions.
+      type: "panel",
+      id: "mcp-proxy-publishing",
+      mountPoint: PLUGIN_MOUNT_POINTS.mcpProxyTabs,
+      label: "Publish",
+      order: 10,
+      useActivation: () => useFeatureAccess("api_portal_publications_read"),
+      load: () =>
+        import("./MCPProxyPublishingPanel").then((m) => ({
+          default: m.MCPProxyPublishingPanel as unknown as ComponentType,
+        })),
+    },
+    {
+      // An external A2A agent's Publish tab: every portal, the agent's status
+      // there and its publish actions. Reachable for any agent; it explains
+      // why one can't be published. Only the tab itself is gated.
+      type: "route",
+      id: "agent-publish-page",
+      level: "agent",
+      path: agentEnv.publish.path,
+      load: () => import("./AgentPublishPage").then((m) => ({ default: m.AgentPublishPage })),
+    },
+    {
+      type: "agent-tab",
+      id: "agent-publish-tab",
+      // After Credentials (security, 10), as Publish closes an MCP server's tabs.
+      group: "security",
+      order: 20,
+      label: "Publish",
+      icon: Send,
+      route: agentEnv.publish,
+      useActivation: useAgentPublishActivation,
+    },
+  ],
+};

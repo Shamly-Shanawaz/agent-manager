@@ -24,6 +24,10 @@
 // (plan_webhook_controller.go) at /m/ai-hub/webhooks/events on the internal server, through which plans made in
 // a developer portal are copied in, with the subscriptions made there. Gateways get each subscription, and the
 // plan it is on, through the AI Gateway (subplanv1).
+//
+// Its second part is publishing (apiportal.go): an organization adds the API portals it publishes to and
+// publishes its MCP proxies and A2A agents to them, reading them from the AI Gateway (mcp.catalog/v1,
+// agent.catalog/v1) and removing a deleted proxy's records when the gateway calls mcp.deletion/v1.
 package aihub
 
 import (
@@ -31,17 +35,23 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
 
 	"github.com/wso2/agent-manager/agent-manager-service/modkit"
+	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/agentcatalogv1"
+	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/mcpcatalogv1"
+	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/mcpdeletionv1"
 	"github.com/wso2/agent-manager/agent-manager-service/modkit/contracts/subplanv1"
+	"github.com/wso2/agent-manager/agent-manager-service/modules/aihub/portalperm"
 )
 
-// Name is the module's name: its routes are under /m/ai-hub (the plans API at /m/ai-hub/subscription-plans),
-// its tables are mod_ai_hub_*, and its permissions are ai-hub:plan-<verb>.
-const Name = "ai-hub"
+// Name is the module's name: its routes are under /m/ai-hub (the plans API at /m/ai-hub/subscription-plans, the
+// portals at /m/ai-hub/api-portals), its tables are mod_ai_hub_*, and its permissions are ai-hub:plan-<verb>
+// and ai-hub:portals.<verb> / publications.<verb>.
+const Name = portalperm.Module
 
 // EventPlanChanged is published, in the same transaction, when a plan is created, updated or deprecated. Gateways
 // don't get plan changes: a plan reaches them with its subscriptions (EventSubscriptionChanged).
@@ -88,17 +98,23 @@ func Module() modkit.Module { return module{} }
 type module struct{}
 
 func (module) Manifest() modkit.Manifest {
+	pubPerms, pubAudits, pubPage := publishingManifest()
 	return modkit.Manifest{
 		Name:        Name,
 		DisplayName: "AI Hub",
 		Version:     "0.1.0",
-		Description: "AI Hub: subscription plans for MCP servers and agents",
+		Description: "AI Hub: subscription plans for MCP servers and agents, and publishing MCP servers and A2A agents to API portals",
 		CoreAPI:     modkit.CoreAPIVersion,
-		Settings:    settings,
-		// Its plans and subscriptions, for gateways. It depends on no gateway: the AI Gateway reads them and
-		// subscribes to EventSubscriptionChanged, so the dependency runs one way only.
-		Provides: []string{subplanv1.ID},
-		Permissions: []modkit.Permission{
+		Settings:    append(append([]modkit.Setting{}, settings...), publishingManifestSettings...),
+		// Its plans and subscriptions, for gateways (the AI Gateway reads them and subscribes to
+		// EventSubscriptionChanged), and mcp.deletion/v1, which the AI Gateway calls after an MCP proxy is
+		// deleted (deleted agents arrive as the core's agent.deleted). Publishing reads MCP
+		// proxies and A2A agents from the AI Gateway: Optional, not Requires, so the gateway can be disabled on its own
+		// (publishing then answers 503). The two links make an optional-only loop with the AI Gateway, which
+		// the module host lets through (modhost resolve.go).
+		Provides: []string{subplanv1.ID, mcpdeletionv1.ID},
+		Optional: []string{mcpcatalogv1.ID, agentcatalogv1.ID},
+		Permissions: append([]modkit.Permission{
 			{Name: PermPlanRead, DisplayName: "View Subscription Plans", Description: "View subscription plans"},
 			{Name: PermPlanCreate, DisplayName: "Create Subscription Plans", Description: "Create subscription plans"},
 			{Name: PermPlanUpdate, DisplayName: "Change Subscription Plans", Description: "Change subscription plans"},
@@ -107,8 +123,8 @@ func (module) Manifest() modkit.Manifest {
 			{Name: PermWebhookSecretCreate, DisplayName: "Create Webhook Secrets", Description: "Create developer portal webhook secrets"},
 			{Name: PermWebhookSecretRotate, DisplayName: "Rotate Webhook Secrets", Description: "Rotate developer portal webhook secrets"},
 			{Name: PermWebhookSecretDelete, DisplayName: "Delete Webhook Secrets", Description: "Delete developer portal webhook secrets and their versions"},
-		},
-		RoleGrants: map[string][]string{
+		}, pubPerms...),
+		RoleGrants: mergeRoleGrants(map[string][]string{
 			"Agent Manager Admin": {
 				PermPlanRead, PermPlanCreate, PermPlanUpdate, PermPlanDelete,
 				PermWebhookSecretRead, PermWebhookSecretCreate, PermWebhookSecretRotate, PermWebhookSecretDelete,
@@ -119,12 +135,12 @@ func (module) Manifest() modkit.Manifest {
 			},
 			"AI Lead":   {PermPlanRead},
 			"Developer": {PermPlanRead},
-		},
+		}, portalperm.RoleGrants),
 		Events: []modkit.EventType{
 			{Name: EventPlanChanged, Description: "A subscription plan was created, changed or deprecated."},
 			{Name: EventSubscriptionChanged, Description: "A subscription was created, changed or deleted."},
 		},
-		AuditActions: []modkit.AuditAction{
+		AuditActions: append([]modkit.AuditAction{
 			// A plan made in a developer portal, copied in by a signed webhook delivery: a change to the
 			// organization's configuration, made on the internal server.
 			{Name: ActionPortalSync, Description: "Copy in a subscription plan or a subscription from a developer portal"},
@@ -147,10 +163,25 @@ func (module) Manifest() modkit.Manifest {
 				Name: ActionWebhookSecretVersionDelete, Class: "credential", Description: "Delete a version of a developer portal webhook secret",
 				Details: map[string]string{auditDetailVersion: "count"},
 			},
-		},
-		// The console's Organization > Manage > Subscription Plans page (UI module "ai-hub").
-		UI: &modkit.UI{Pages: []modkit.Page{{ID: "ai-hub/subscription-plans", Permission: PermPlanRead}}},
+		}, pubAudits...),
+		// The console's Organization > Manage > Subscription Plans page and the API portals page (UI module "ai-hub").
+		UI: &modkit.UI{Pages: []modkit.Page{{ID: "ai-hub/subscription-plans", Permission: PermPlanRead}, pubPage}},
 	}
+}
+
+// mergeRoleGrants joins two role → permissions maps, keeping each permission once per role.
+func mergeRoleGrants(a, b map[string][]string) map[string][]string {
+	out := make(map[string][]string, len(a)+len(b))
+	for _, m := range []map[string][]string{a, b} {
+		for role, perms := range m {
+			for _, p := range perms {
+				if !slices.Contains(out[role], p) {
+					out[role] = append(out[role], p)
+				}
+			}
+		}
+	}
+	return out
 }
 
 //go:embed migrations
@@ -231,5 +262,6 @@ func (module) Activate(_ context.Context, rt modkit.Runtime) error {
 	rt.Handle(http.MethodGet, "/subscription-plans/{subscriptionPlanId}", PermPlanRead, a.getPlan)
 	rt.Handle(http.MethodPut, "/subscription-plans/{subscriptionPlanId}", PermPlanUpdate, a.updatePlan)
 	rt.Handle(http.MethodDelete, "/subscription-plans/{subscriptionPlanId}", PermPlanDelete, a.deprecatePlan)
-	return nil
+	// Publishing: API portals and listings, under /m/ai-hub/api-portals and /m/ai-hub/mcp-proxies.
+	return activatePublishing(rt)
 }

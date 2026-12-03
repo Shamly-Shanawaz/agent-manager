@@ -71,11 +71,6 @@ export const generatedRouteMap =  {
           "wildPath": "/org/:orgId/price-catalog/*",
           "children": {}
         },
-        "apiPortal": {
-          "path": "/org/:orgId/api-portal",
-          "wildPath": "/org/:orgId/api-portal/*",
-          "children": {}
-        },
         "profile": {
           "path": "/org/:orgId/profile",
           "wildPath": "/org/:orgId/profile/*",
@@ -241,6 +236,37 @@ export const generatedRouteMap =  {
                   }
                 }
               }
+            }
+          }
+        },
+        "apiPortals": {
+          "path": "/org/:orgId/api-portals",
+          "wildPath": "/org/:orgId/api-portals/*",
+          "children": {
+            "create": {
+              "path": "/org/:orgId/api-portals/create",
+              "wildPath": "/org/:orgId/api-portals/create/*",
+              "children": {}
+            },
+            "view": {
+              "path": "/org/:orgId/api-portals/:portalHandle",
+              "wildPath": "/org/:orgId/api-portals/:portalHandle/*",
+              "children": {}
+            },
+            "edit": {
+              "path": "/org/:orgId/api-portals/:portalHandle/edit",
+              "wildPath": "/org/:orgId/api-portals/:portalHandle/edit/*",
+              "children": {}
+            },
+            "mcpProxyListing": {
+              "path": "/org/:orgId/api-portals/:portalHandle/mcp-proxies/:proxyId",
+              "wildPath": "/org/:orgId/api-portals/:portalHandle/mcp-proxies/:proxyId/*",
+              "children": {}
+            },
+            "agentPortalListing": {
+              "path": "/org/:orgId/api-portals/:portalHandle/projects/:projectId/agents/:agentId",
+              "wildPath": "/org/:orgId/api-portals/:portalHandle/projects/:projectId/agents/:agentId/*",
+              "children": {}
             }
           }
         },
@@ -444,6 +470,11 @@ export const generatedRouteMap =  {
                     "security": {
                       "path": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/security",
                       "wildPath": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/security/*",
+                      "children": {}
+                    },
+                    "publish": {
+                      "path": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/publish",
+                      "wildPath": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/publish/*",
                       "children": {}
                     },
                     "observability": {

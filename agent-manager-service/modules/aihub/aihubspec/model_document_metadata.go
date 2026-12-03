@@ -20,9 +20,9 @@ var _ MappedNullable = &DocumentMetadata{}
 
 // DocumentMetadata struct for DocumentMetadata
 type DocumentMetadata struct {
-	// The plan's handle: lowercase letters, digits and hyphens, starting and ending with a letter or digit. It can't change.
+	// The handle of the plan or API portal: lowercase letters, digits and hyphens, starting and ending with a letter or digit. It can't change.
 	Name string `json:"name"`
-	// Server-assigned ID; gateways know the plan by it.
+	// Server-assigned ID; gateways know a plan by it.
 	Uid               *string    `json:"uid,omitempty"`
 	CreationTimestamp *time.Time `json:"creationTimestamp,omitempty"`
 }

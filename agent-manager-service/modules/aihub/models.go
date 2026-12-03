@@ -1,0 +1,161 @@
+// Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+//
+// Choreo Labs LLC licenses this file to you under the Apache License,
+// Version 2.0 (the "License"); you may not use this file except
+// in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+package aihub
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Portal registration statuses. Only an active portal can be published to. A
+// portal registered through the API is active at once; a portal provisioned
+// elsewhere (Cloud) starts pending and is moved on by whoever provisions it.
+const (
+	PortalStatusPending = "pending"
+	PortalStatusActive  = "active"
+	PortalStatusFailed  = "failed"
+)
+
+// DefaultPortalOrgHandle is the organization handle a portal serves when the
+// registration names none: the one the portal ships with.
+const DefaultPortalOrgHandle = "default"
+
+// Kinds of artifact that can be published.
+const (
+	KindMCPProxy = "mcp-proxy"
+	KindAgent    = "agent"
+)
+
+// Statuses of a live listing. A draft has none. A deprecated listing stays on
+// the portal, marked as deprecated, until it is republished or unpublished.
+const (
+	StatusPublished  = "PUBLISHED"
+	StatusDeprecated = "DEPRECATED"
+)
+
+// Whether AI agents in the portal may discover and call a listing.
+const (
+	AgentVisibilityVisible = "VISIBLE"
+	AgentVisibilityHidden  = "HIDDEN"
+)
+
+// Kinds of content a listing carries besides its details and definition.
+const (
+	ContentThumbnail   = "THUMBNAIL"
+	ContentLandingPage = "LANDING_PAGE"
+)
+
+// Portal is an API portal registered for an organization: where it is and
+// how it trusts this control plane: by a shared key, kept in the secret
+// store at sharedKeyPath(ID).
+type Portal struct {
+	ID          uuid.UUID `gorm:"column:id;primaryKey"`
+	OrgID       string    `gorm:"column:org_id"`
+	Handle      string    `gorm:"column:handle"`
+	DisplayName string    `gorm:"column:display_name"`
+	Description *string   `gorm:"column:description"`
+	// URL is the portal root as this service reaches it; listings are pushed here.
+	URL string `gorm:"column:url"`
+	// PublicURL is the portal root as browsers reach it. Nil means URL.
+	PublicURL *string `gorm:"column:public_url"`
+	// OrgHandle is the organization handle the portal serves, used in its page URLs.
+	OrgHandle string    `gorm:"column:org_handle"`
+	Status    string    `gorm:"column:status"`
+	CreatedBy *string   `gorm:"column:created_by"`
+	CreatedAt time.Time `gorm:"column:created_at"`
+	UpdatedAt time.Time `gorm:"column:updated_at"`
+}
+
+// TableName returns the table name for Portal.
+func (Portal) TableName() string { return "mod_ai_hub_portals" }
+
+// LinkBase is the portal root to build browser links from.
+func (p *Portal) LinkBase() string {
+	if p.PublicURL != nil && *p.PublicURL != "" {
+		return *p.PublicURL
+	}
+	return p.URL
+}
+
+// Publication is one item's listing on one portal: its draft, or its live
+// listing (the one the portal shows). An artifact has at most one of each per
+// portal.
+type Publication struct {
+	ID       uuid.UUID `gorm:"column:id;primaryKey"`
+	OrgID    string    `gorm:"column:org_id"`
+	PortalID uuid.UUID `gorm:"column:portal_id"`
+	ItemID   uuid.UUID `gorm:"column:item_id"`
+	Kind     string    `gorm:"column:kind"`
+	IsDraft  bool      `gorm:"column:is_draft"`
+	// Status is set on the live listing only.
+	Status *string `gorm:"column:status"`
+	// PortalRef is the listing's handle on the portal.
+	PortalRef   string  `gorm:"column:portal_ref"`
+	DisplayName string  `gorm:"column:display_name"`
+	Version     string  `gorm:"column:version"`
+	Description *string `gorm:"column:description"`
+	// EndpointURL is the gateway URL: the production URL unless ProductionURL is set.
+	EndpointURL string `gorm:"column:endpoint_url"`
+	// ProductionURL is a production URL set by the user; nil follows EndpointURL.
+	ProductionURL *string `gorm:"column:production_url"`
+	// SandboxURL is the sandbox URL the listing shows; nil for none.
+	SandboxURL *string `gorm:"column:sandbox_url"`
+	// Definition is the listing's tools, resources and prompts as JSON.
+	Definition *string `gorm:"column:definition"`
+	// AgentVisibility is VISIBLE or HIDDEN.
+	AgentVisibility string `gorm:"column:agent_visibility"`
+	// Tags and Labels (portal view handles) are sent as they are; nil means none.
+	Tags   []string `gorm:"column:tags;serializer:json"`
+	Labels []string `gorm:"column:labels;serializer:json"`
+	// SubscriptionPlans are the handles of the plans the listing offers (MCP proxies); nil offers none.
+	SubscriptionPlans   []string  `gorm:"column:subscription_plans;serializer:json"`
+	BusinessOwner       *string   `gorm:"column:business_owner"`
+	BusinessOwnerEmail  *string   `gorm:"column:business_owner_email"`
+	TechnicalOwner      *string   `gorm:"column:technical_owner"`
+	TechnicalOwnerEmail *string   `gorm:"column:technical_owner_email"`
+	CreatedBy           *string   `gorm:"column:created_by"`
+	CreatedAt           time.Time `gorm:"column:created_at"`
+	UpdatedBy           *string   `gorm:"column:updated_by"`
+	UpdatedAt           time.Time `gorm:"column:updated_at"`
+}
+
+// TableName returns the table name for Publication.
+func (Publication) TableName() string { return "mod_ai_hub_publications" }
+
+// Content is a listing's thumbnail or landing page.
+type Content struct {
+	ID            uuid.UUID `gorm:"column:id;primaryKey"`
+	OrgID         string    `gorm:"column:org_id"`
+	PublicationID uuid.UUID `gorm:"column:publication_id"`
+	Kind          string    `gorm:"column:kind"`
+	// MediaType is image/png or image/jpeg for a thumbnail, text/markdown for a landing page.
+	MediaType string    `gorm:"column:media_type"`
+	FileName  *string   `gorm:"column:file_name"`
+	Content   []byte    `gorm:"column:content"`
+	UpdatedBy *string   `gorm:"column:updated_by"`
+	UpdatedAt time.Time `gorm:"column:updated_at"`
+}
+
+// TableName returns the table name for Content.
+func (Content) TableName() string { return "mod_ai_hub_publication_contents" }
+
+// PublicationWithPortal is a publication with the portal it belongs to.
+type PublicationWithPortal struct {
+	Publication Publication
+	Portal      Portal
+}

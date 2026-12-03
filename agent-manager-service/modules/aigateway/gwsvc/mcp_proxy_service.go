@@ -30,6 +30,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/wso2/agent-manager/agent-manager-service/modkit"
@@ -112,6 +113,8 @@ type MCPProxyService struct {
 	isExternalAgent externalAgentLookup
 	// getProject resolves a project by name; nil treats every project as existing.
 	getProject func(ctx context.Context, ouID, projectName string) (*modkit.Project, error)
+	// onDeleted is told about each deleted proxy (UseDeleteNotifier); nil means nobody.
+	onDeleted atomic.Pointer[func(ctx context.Context, orgUUID, proxyID string)]
 }
 
 // externalAgentLookup reports whether the named agent of an organization is an external agent
@@ -703,7 +706,26 @@ func (s *MCPProxyService) Delete(ctx context.Context, orgUUID, proxyID string) e
 	if err := s.ensureMCPProxyNotInUse(ctx, orgUUID, proxy); err != nil {
 		return err
 	}
-	return s.deleteLoadedMCPProxy(ctx, orgUUID, handle, proxy)
+	if err := s.deleteLoadedMCPProxy(ctx, orgUUID, handle, proxy); err != nil {
+		return err
+	}
+	s.notifyDeleted(ctx, orgUUID, proxy)
+	return nil
+}
+
+// UseDeleteNotifier sets what is told about each deleted proxy: the module
+// passes it on through mcp.deletion/v1 to a module that keeps state about MCP
+// proxies (the AI Hub's portal listings). It runs after the delete and cannot
+// fail it.
+func (s *MCPProxyService) UseDeleteNotifier(notify func(ctx context.Context, orgUUID, proxyID string)) {
+	s.onDeleted.Store(&notify)
+}
+
+// notifyDeleted tells the notifier, if any, about a deleted proxy.
+func (s *MCPProxyService) notifyDeleted(ctx context.Context, orgUUID string, proxy *gwmodels.MCPProxy) {
+	if notify := s.onDeleted.Load(); notify != nil {
+		(*notify)(ctx, orgUUID, proxy.UUID.String())
+	}
 }
 
 // projectGone reports whether the platform store no longer has the project a project proxy was published by, looked up
