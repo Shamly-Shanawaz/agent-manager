@@ -71,10 +71,10 @@ describe("no card URL", () => {
     expect(screen.getByText("Register the agent's card URL first")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to A2A settings" })).toHaveAttribute("href", "/a2a");
   });
-  it("says, in one line, that a published listing can only be unpublished or deprecated", () => {
+  it("says, in one line, that published listings can only be unpublished or deprecated", () => {
     inRouter(<CardUrlRemovedHint a2aSettingsTo="/a2a" />);
     expect(screen.getByText(/Card URL removed/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "A2A settings" })).toHaveAttribute("href", "/a2a");
+    expect(screen.getByRole("link", { name: /A2A settings/ })).toHaveAttribute("href", "/a2a");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

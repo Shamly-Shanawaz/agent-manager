@@ -18,7 +18,7 @@
 
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Alert, AlertTitle, Button, Link as MuiLink, Stack, Typography } from "@wso2/oxygen-ui";
+import { Alert, AlertTitle, Box, Button, Link as MuiLink, Stack, Typography } from "@wso2/oxygen-ui";
 import { AlertTriangle, FileQuestion } from "@wso2/oxygen-ui-icons-react";
 import { StateNotice } from "@agent-management-platform/views";
 
@@ -144,29 +144,26 @@ export function NoCardUrlNotice({ a2aSettingsTo }: { a2aSettingsTo: string }) {
   );
 }
 
-/** What a listing published before the agent's card URL was removed can still do. */
-export const CARD_URL_REMOVED_HINT =
-  "Card URL removed: this listing can only be unpublished or deprecated until it is registered again.";
-
 /**
- * One quiet line (no box) beside a listing published before the agent's card
- * URL was removed: it stays on its portal as it is, and can be unpublished or
- * deprecated, not updated, until a card URL is registered again.
+ * One quiet line (no box) above the page's content when the agent's card URL
+ * was removed after it was published: its listings stay on their portals as
+ * they are, and can be unpublished or deprecated, not updated, until a card
+ * URL is registered again.
  */
-export function CardUrlRemovedHint({ a2aSettingsTo }: { a2aSettingsTo?: string }) {
+export function CardUrlRemovedHint({ a2aSettingsTo }: { a2aSettingsTo: string }) {
   return (
-    <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ color: "warning.main" }}>
-      <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 3 }} />
-      <Typography variant="caption" color="text.secondary">
-        {CARD_URL_REMOVED_HINT}
-        {a2aSettingsTo && (
-          <>
-            {" "}
-            <MuiLink component={Link} to={a2aSettingsTo} underline="hover">
-              A2A settings
-            </MuiLink>
-          </>
-        )}
+    <Stack direction="row" spacing={1.25} alignItems="flex-start">
+      <Box sx={{ color: "warning.main", display: "flex", pt: 0.25, flexShrink: 0 }}>
+        <AlertTriangle size={18} />
+      </Box>
+      <Typography variant="body2" color="text.secondary">
+        <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
+          Card URL removed
+        </Box>
+        {" · "}Published listings stay as they are and can only be unpublished or deprecated.{" "}
+        <MuiLink component={Link} to={a2aSettingsTo} underline="hover" sx={{ whiteSpace: "nowrap" }}>
+          A2A settings →
+        </MuiLink>
       </Typography>
     </Stack>
   );

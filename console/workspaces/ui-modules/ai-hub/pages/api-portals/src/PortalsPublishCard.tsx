@@ -62,8 +62,6 @@ export interface PortalsPublishCardProps {
   canReadPortals: boolean;
   /** Opens the listing page for a portal, where the item is published. */
   onOpenListing: (portalHandle: string) => void;
-  /** A line shown under the status of each listing that is on its portal (not a draft). */
-  liveListingHint?: ReactNode;
 }
 
 function statusOf(listing?: PortalListingSummary) {
@@ -108,7 +106,6 @@ export function PortalsPublishCard({
   canPublish,
   canReadPortals,
   onOpenListing,
-  liveListingHint,
 }: PortalsPublishCardProps) {
   const portalsQuery = useListAPIPortals({ orgName }, { enabled: canReadPortals });
   const [search, setSearch] = useState("");
@@ -279,7 +276,6 @@ export function PortalsPublishCard({
                           />
                         </Stack>
                       </DetailRow>
-                      {liveListingHint && row.listing && row.listing.state !== "DRAFT" && liveListingHint}
                     </Stack>
 
                     <Stack direction="row" spacing={2} alignItems="center">

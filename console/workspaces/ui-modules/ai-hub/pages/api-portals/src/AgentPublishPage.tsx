@@ -135,6 +135,9 @@ function AgentPublishContent() {
       >
         Its Agent Card failed to load.
       </PublishNote>
+    ) : noCardUrl ? (
+      // Card URL removed after publishing: one quiet line, not a banner.
+      <CardUrlRemovedHint a2aSettingsTo={a2aSettingsTo} />
     ) : !card ? (
       <AgentCardNote
         cardState={cardSource}
@@ -163,10 +166,6 @@ function AgentPublishContent() {
             canPublish={canPublish}
             canReadPortals={canReadPortals}
             onOpenListing={openListing}
-            // Card URL removed after publishing: said on each listing it concerns, not in a banner.
-            liveListingHint={
-              noCardUrl ? <CardUrlRemovedHint a2aSettingsTo={a2aSettingsTo} /> : undefined
-            }
           />
         </Stack>
       )}
