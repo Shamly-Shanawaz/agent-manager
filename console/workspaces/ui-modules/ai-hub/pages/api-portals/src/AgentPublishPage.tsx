@@ -35,7 +35,7 @@ import {
 } from "@agent-management-platform/api-client";
 import { absoluteRouteMap } from "@agent-management-platform/types";
 import { PortalsPublishCard } from "./PortalsPublishCard";
-import { AgentCardNote, CardUrlRemovedNote, NoCardUrlNotice, PublishNote } from "./PublishNotes";
+import { AgentCardNote, CardUrlRemovedHint, NoCardUrlNotice, PublishNote } from "./PublishNotes";
 
 /**
  * An external A2A agent's Publish tab: the same portals card as an MCP
@@ -135,8 +135,6 @@ function AgentPublishContent() {
       >
         Its Agent Card failed to load.
       </PublishNote>
-    ) : noCardUrl ? (
-      <CardUrlRemovedNote a2aSettingsTo={a2aSettingsTo} />
     ) : !card ? (
       <AgentCardNote
         cardState={cardSource}
@@ -165,6 +163,10 @@ function AgentPublishContent() {
             canPublish={canPublish}
             canReadPortals={canReadPortals}
             onOpenListing={openListing}
+            // Card URL removed after publishing: said on each listing it concerns, not in a banner.
+            liveListingHint={
+              noCardUrl ? <CardUrlRemovedHint a2aSettingsTo={a2aSettingsTo} /> : undefined
+            }
           />
         </Stack>
       )}

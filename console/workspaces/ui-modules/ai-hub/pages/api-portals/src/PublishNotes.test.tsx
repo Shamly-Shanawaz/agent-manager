@@ -19,7 +19,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { AgentCardNote, CardUrlRemovedNote, NoCardUrlNotice } from "./PublishNotes";
+import { AgentCardNote, CardUrlRemovedHint, NoCardUrlNotice } from "./PublishNotes";
 
 const inRouter = (ui: React.ReactElement) =>
   render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -71,9 +71,10 @@ describe("no card URL", () => {
     expect(screen.getByText("Register the agent's card URL first")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to A2A settings" })).toHaveAttribute("href", "/a2a");
   });
-  it("says published listings stay and can only be unpublished or deprecated", () => {
-    inRouter(<CardUrlRemovedNote a2aSettingsTo="/a2a" />);
-    expect(screen.getByText("The agent's card URL was removed")).toBeInTheDocument();
-    expect(screen.getByText(/Unpublish or deprecate them/)).toBeInTheDocument();
+  it("says, in one line, that a published listing can only be unpublished or deprecated", () => {
+    inRouter(<CardUrlRemovedHint a2aSettingsTo="/a2a" />);
+    expect(screen.getByText(/Card URL removed/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "A2A settings" })).toHaveAttribute("href", "/a2a");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

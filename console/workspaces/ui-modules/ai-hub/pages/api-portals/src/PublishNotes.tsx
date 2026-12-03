@@ -18,8 +18,8 @@
 
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Alert, AlertTitle, Button } from "@wso2/oxygen-ui";
-import { FileQuestion } from "@wso2/oxygen-ui-icons-react";
+import { Alert, AlertTitle, Button, Link as MuiLink, Stack, Typography } from "@wso2/oxygen-ui";
+import { AlertTriangle, FileQuestion } from "@wso2/oxygen-ui-icons-react";
 import { StateNotice } from "@agent-management-platform/views";
 
 /** The one action a note offers: a link to the page that fixes it, or a click. */
@@ -144,25 +144,30 @@ export function NoCardUrlNotice({ a2aSettingsTo }: { a2aSettingsTo: string }) {
   );
 }
 
+/** What a listing published before the agent's card URL was removed can still do. */
+export const CARD_URL_REMOVED_HINT =
+  "Card URL removed: this listing can only be unpublished or deprecated until it is registered again.";
+
 /**
- * Beside listings published before the card URL was removed: they stay on
- * their portals as they are; they can be unpublished or deprecated, not
- * updated, until a card URL is registered again.
+ * One quiet line (no box) beside a listing published before the agent's card
+ * URL was removed: it stays on its portal as it is, and can be unpublished or
+ * deprecated, not updated, until a card URL is registered again.
  */
-export function CardUrlRemovedNote({
-  a2aSettingsTo,
-}: {
-  a2aSettingsTo: string;
-}) {
+export function CardUrlRemovedHint({ a2aSettingsTo }: { a2aSettingsTo?: string }) {
   return (
-    <PublishNote
-      severity="warning"
-      title="The agent's card URL was removed"
-      action={{ label: "Go to A2A settings", to: a2aSettingsTo }}
-    >
-      Its published listings stay on their portals as they are, but can&apos;t
-      be updated. Unpublish or deprecate them, or register the card URL again to
-      update them.
-    </PublishNote>
+    <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ color: "warning.main" }}>
+      <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 3 }} />
+      <Typography variant="caption" color="text.secondary">
+        {CARD_URL_REMOVED_HINT}
+        {a2aSettingsTo && (
+          <>
+            {" "}
+            <MuiLink component={Link} to={a2aSettingsTo} underline="hover">
+              A2A settings
+            </MuiLink>
+          </>
+        )}
+      </Typography>
+    </Stack>
   );
 }

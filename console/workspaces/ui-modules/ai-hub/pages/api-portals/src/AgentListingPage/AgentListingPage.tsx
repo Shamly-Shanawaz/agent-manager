@@ -88,7 +88,7 @@ import {
 } from "../MCPProxyListingPage/subComponents/ListingVersion";
 import { AgentCardTab, type AgentCardSource } from "./AgentCardTab";
 import { agentLandingPageFromDetails, cardEndpoint, draftFromAgentCard } from "./agentListing";
-import { AgentCardNote, CardUrlRemovedNote, NoCardUrlNotice } from "../PublishNotes";
+import { AgentCardNote, CardUrlRemovedHint, NoCardUrlNotice } from "../PublishNotes";
 
 type TabId = "details" | "card" | "plans" | "landing";
 
@@ -628,7 +628,7 @@ export function AgentListingPage() {
       <Stack spacing={3}>
         {noCardSource ? (
           // Listed before the card URL was removed: it can be unpublished or deprecated.
-          <CardUrlRemovedNote a2aSettingsTo={a2aSettingsTo} />
+          <CardUrlRemovedHint a2aSettingsTo={a2aSettingsTo} />
         ) : (
           !cardQuery.isError &&
           !gatewayCard && (
