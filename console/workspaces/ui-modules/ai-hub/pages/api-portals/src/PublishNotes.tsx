@@ -35,9 +35,10 @@ interface PublishNoteProps {
 }
 
 /**
- * The note an MCP server's or an agent's Publish tab and listing page show
- * above their content, so both kinds read the same. The page stays usable
- * (portals, existing listings), so it is an inline note, not a StateNotice.
+ * A note an agent's Publish tab and listing page show above their content when
+ * the agent can't be published yet. The page stays usable (portals, existing
+ * listings), so it is an inline note, not a StateNotice. Not being on a gateway
+ * gets no note: as on the API Control Plane, the gateway is preferred, not required.
  */
 export function PublishNote({
   severity,
@@ -70,52 +71,6 @@ export function PublishNote({
       <AlertTitle>{title}</AlertTitle>
       {children}
     </Alert>
-  );
-}
-
-/** What is published: an organization MCP server or an A2A agent. */
-export type PublishedKind = "mcp-proxy" | "agent";
-
-const NOT_ON_GATEWAY: Record<
-  PublishedKind,
-  { title: string; body: string; action: string }
-> = {
-  "mcp-proxy": {
-    title: "Not deployed on a gateway",
-    body:
-      "Listings show no gateway URL, only a production URL you set. Deploy the MCP server to " +
-      "list its gateway URL and let developers call it with gateway API keys and subscription plans.",
-    action: "Deploy to a gateway",
-  },
-  agent: {
-    title: "Not routed through the gateway",
-    body:
-      "Listings show the agent's own URL and Agent Card. Route the agent through the gateway to " +
-      "list its gateway URL and let developers call it with gateway API keys and subscription plans.",
-    action: "Go to A2A settings",
-  },
-};
-
-/**
- * The item can be published, but not through the gateway (as on the API
- * Control Plane, the gateway is preferred, not required): says what it would add.
- */
-export function NotOnGatewayNote({
-  kind,
-  to,
-}: {
-  kind: PublishedKind;
-  to: string;
-}) {
-  const text = NOT_ON_GATEWAY[kind];
-  return (
-    <PublishNote
-      severity="info"
-      title={text.title}
-      action={{ label: text.action, to }}
-    >
-      {text.body}
-    </PublishNote>
   );
 }
 

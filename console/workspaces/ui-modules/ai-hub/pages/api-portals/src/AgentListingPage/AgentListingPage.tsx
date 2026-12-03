@@ -88,7 +88,7 @@ import {
 } from "../MCPProxyListingPage/subComponents/ListingVersion";
 import { AgentCardTab, type AgentCardSource } from "./AgentCardTab";
 import { agentLandingPageFromDetails, cardEndpoint, draftFromAgentCard } from "./agentListing";
-import { AgentCardNote, NotOnGatewayNote } from "../PublishNotes";
+import { AgentCardNote } from "../PublishNotes";
 
 type TabId = "details" | "card" | "plans" | "landing";
 
@@ -134,7 +134,7 @@ function validate(details: ListingDetails): ListingDetailsErrors {
  * save, publish; deprecate or unpublish the live listing. Publishing needs the
  * agent's Agent Card (a registered card URL, fetched). The gateway is preferred,
  * not required: an agent not routed through it is listed with its own URL and
- * card, and a note says what routing would add.
+ * card (the URL field labels it "Agent" rather than "Gateway").
  */
 export function AgentListingPage() {
   const {
@@ -610,20 +610,12 @@ export function AgentListingPage() {
       }
     >
       <Stack spacing={3}>
-        {cardQuery.isError ? null : !gatewayCard ? (
+        {!cardQuery.isError && !gatewayCard && (
           <AgentCardNote
             cardState={cardQuery.data}
             loaded={cardQuery.isSuccess}
             a2aSettingsTo={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
           />
-        ) : (
-          !served &&
-          proxyQuery.isSuccess && (
-            <NotOnGatewayNote
-              kind="agent"
-              to={buildConfigureTabHref(orgId, projectId, agentId, "a2a", envId)}
-            />
-          )
         )}
         {!portalActive && (
           <Alert severity="warning">

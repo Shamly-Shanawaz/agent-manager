@@ -29,14 +29,13 @@ import {
   StateNotice,
 } from "@agent-management-platform/views";
 import {
-  useGetA2AProxy,
   useGetAgent,
   useGetAgentCard,
   useListAgentPublications,
 } from "@agent-management-platform/api-client";
 import { absoluteRouteMap } from "@agent-management-platform/types";
 import { PortalsPublishCard } from "./PortalsPublishCard";
-import { AgentCardNote, NotOnGatewayNote, PublishNote } from "./PublishNotes";
+import { AgentCardNote, PublishNote } from "./PublishNotes";
 
 /**
  * An external A2A agent's Publish tab: the same portals card as an MCP
@@ -44,10 +43,9 @@ import { AgentCardNote, NotOnGatewayNote, PublishNote } from "./PublishNotes";
  * portal). An agent can be published once its Agent Card URL is registered and
  * its card fetched. The gateway is preferred, not required (as on the API
  * Control Plane): routed through it, the listing shows the gateway URL and the
- * card as the gateway serves it; otherwise the agent's own URL and card, and a
- * note says what routing would add. Until a card exists a note says why
- * above the portals; existing listings can still be opened. The notes are the
- * MCP server's Publish tab's (PublishNotes).
+ * card as the gateway serves it; otherwise the agent's own URL and card, with
+ * no note about it. Until a card exists a note says why above the portals;
+ * existing listings can still be opened.
  */
 export function AgentPublishPage() {
   const { agentId } = useParams();
@@ -72,9 +70,6 @@ function AgentPublishContent() {
   const agent = agentQuery.data;
   // Same test as the agent's overview and its Credentials tab.
   const external = agent?.provisioning?.type === "external";
-  const proxyQuery = useGetA2AProxy({ ...agentParams, envId }, { enabled: external });
-  const proxy = proxyQuery.data;
-  const served = !!proxy && proxy.status === "DEPLOYED";
   // The stored card: fetched through the gateway when it serves the agent, else
   // from the agent's registered card URL. null: no card URL is registered.
   const cardQuery = useGetAgentCard({ ...agentParams, envId }, { enabled: external, poll: false });
@@ -99,9 +94,7 @@ function AgentPublishContent() {
   );
 
   const isLoading =
-    agentQuery.isLoading ||
-    (external && proxyQuery.isLoading) ||
-    (external && cardQuery.isLoading);
+    agentQuery.isLoading || (external && cardQuery.isLoading);
 
   type Notice = Omit<React.ComponentProps<typeof StateNotice>, "contained" | "compact">;
   // Instead of the portals: nothing to show at all.
@@ -120,16 +113,17 @@ function AgentPublishContent() {
           description: "Publishing lists an external A2A agent on your portals.",
         }
       : null;
-  // Above the portals, as on an MCP server's Publish tab: one note at most. Why the agent
-  // can't be published yet, else what the gateway would add. Existing listings stay reachable.
+  // Above the portals: why the agent can't be published yet, if it can't. Not being routed
+  // through the gateway isn't such a reason, so it gets no note (as on the API Control Plane
+  // and an MCP server's Publish tab). Existing listings stay reachable.
   const note =
-    proxyQuery.isError || cardQuery.isError ? (
+    cardQuery.isError ? (
       <PublishNote
         severity="error"
-        title="Could not load the agent's A2A settings"
+        title="Could not load the agent's Agent Card"
         action={{ label: "Reload page", onClick: () => window.location.reload() }}
       >
-        Its gateway routing or Agent Card failed to load.
+        Its Agent Card failed to load.
       </PublishNote>
     ) : !card ? (
       <AgentCardNote
@@ -137,8 +131,6 @@ function AgentPublishContent() {
         loaded={cardQuery.isSuccess}
         a2aSettingsTo={a2aSettingsTo}
       />
-    ) : !served ? (
-      <NotOnGatewayNote kind="agent" to={a2aSettingsTo} />
     ) : null;
 
   return (

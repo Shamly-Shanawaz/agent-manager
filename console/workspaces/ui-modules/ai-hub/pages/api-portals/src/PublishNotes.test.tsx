@@ -19,30 +19,10 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { AgentCardNote, NotOnGatewayNote } from "./PublishNotes";
+import { AgentCardNote } from "./PublishNotes";
 
 const inRouter = (ui: React.ReactElement) =>
   render(<MemoryRouter>{ui}</MemoryRouter>);
-
-describe("NotOnGatewayNote", () => {
-  it("reads the same for MCP servers and agents, each with its one fix", () => {
-    inRouter(<NotOnGatewayNote kind="mcp-proxy" to="/edit" />);
-    expect(screen.getByText("Not deployed on a gateway")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Deploy to a gateway" }),
-    ).toHaveAttribute("href", "/edit");
-  });
-  it("tells an agent's owner to route it", () => {
-    inRouter(<NotOnGatewayNote kind="agent" to="/a2a" />);
-    expect(
-      screen.getByText("Not routed through the gateway"),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/agent's own URL/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Go to A2A settings" }),
-    ).toHaveAttribute("href", "/a2a");
-  });
-});
 
 describe("AgentCardNote", () => {
   it("asks for a card URL when none is registered", () => {

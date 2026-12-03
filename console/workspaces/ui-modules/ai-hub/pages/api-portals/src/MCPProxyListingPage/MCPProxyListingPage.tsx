@@ -78,13 +78,11 @@ import {
   listingBanner,
   sameDetails,
   urlProblem,
-  servedEndpoint,
   thumbnailProblem,
   type ListingDetails,
   type VersionView,
 } from "./listing";
 import { ListingDetailsTab, type ListingDetailsErrors } from "./subComponents/ListingDetailsTab";
-import { NotOnGatewayNote } from "../PublishNotes";
 import { ListingLandingPageTab } from "./subComponents/ListingLandingPageTab";
 import { ListingToolsTab } from "./subComponents/ListingToolsTab";
 import { ListingPlansTab } from "./subComponents/ListingPlansTab";
@@ -146,8 +144,6 @@ export function MCPProxyListingPage() {
   const params = { orgName: orgId, portalHandle, proxyId };
   const proxyNode = absoluteRouteMap.children.org.children.mcpProxies.children.view;
   const proxyPath = generatePath(proxyNode.path, { orgId, proxyId });
-  // Deploying is choosing a gateway for an endpoint, on the MCP server's edit page.
-  const proxyEditPath = generatePath(proxyNode.children.edit.path, { orgId, proxyId });
   const backHref = useReturnTo(proxyPath);
   const canPublish = useFeatureAccess("api_portal_publish");
   const canReadPlans = useFeatureAccess("subscription_plan_read");
@@ -383,7 +379,6 @@ export function MCPProxyListingPage() {
   );
   // Plans publishing would refuse (deprecated, inactive, gone, no longer offered by the server).
   const plansBlocking = canReadPlans && blockingPlans(planOptions, plans).length > 0;
-  const isDeployed = !!servedEndpoint(proxy);
   const portalActive = portal?.status === "active";
   const hasEntries = countEntries(definition) > 0;
   const isBusy =
@@ -624,7 +619,6 @@ export function MCPProxyListingPage() {
       }
     >
       <Stack spacing={3}>
-        {!isDeployed && <NotOnGatewayNote kind="mcp-proxy" to={proxyEditPath} />}
         {!portalActive && (
           <Alert severity="warning">
             This API Portal is {portal.status}. Publishing to it is possible once it is active.
