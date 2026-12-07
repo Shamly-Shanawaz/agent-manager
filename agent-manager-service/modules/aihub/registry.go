@@ -40,7 +40,6 @@ const (
 	maxPortalNameLength         = 255
 	maxPortalDescriptionLength  = 1000
 	maxPortalURLLength          = 500
-	maxPortalOrgHandleLength    = 100
 	minPortalHandleLength       = 3
 	maxPortalHandleLength       = 40
 	portalSharedKeyHexLength    = 64
@@ -51,8 +50,10 @@ const (
 )
 
 var (
-	portalHandlePattern    = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
-	portalOrgHandlePattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	portalHandlePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
+	// portalOrgPathPattern finds the portal organization in a public URL's path:
+	// everything up to /api-portal/<organization>, and whatever page follows.
+	portalOrgPathPattern   = regexp.MustCompile(`^(.*?/api-portal/[^/]+)(/.*)?$`)
 	portalSharedKeyPattern = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 )
 
@@ -63,7 +64,6 @@ type PortalInput struct {
 	Description string
 	URL         string
 	PublicURL   string
-	OrgHandle   string
 	// SharedKey is the portal's shared key, required.
 	SharedKey string
 }
@@ -73,9 +73,8 @@ type PortalUpdate struct {
 	Name        *string
 	Description *string
 	URL         *string
-	// PublicURL set to "" clears it, so links use URL.
+	// PublicURL set to "" clears it, so links use the default organization under URL.
 	PublicURL *string
-	OrgHandle *string
 	// SharedKey replaces the stored key.
 	SharedKey *string
 }
@@ -173,10 +172,6 @@ func (s *registryService) CreateWithStatus(ctx context.Context, orgID string, in
 	if err != nil {
 		return nil, err
 	}
-	orgHandle, err := portalOrgHandle(in.OrgHandle)
-	if err != nil {
-		return nil, err
-	}
 	sharedKey, err := validSharedKey(in.SharedKey)
 	if err != nil {
 		return nil, err
@@ -199,7 +194,6 @@ func (s *registryService) CreateWithStatus(ctx context.Context, orgID string, in
 		Description: description,
 		URL:         pushURL,
 		PublicURL:   publicURL,
-		OrgHandle:   orgHandle,
 		Status:      status,
 		CreatedBy:   callerID(ctx),
 	}
@@ -247,11 +241,6 @@ func (s *registryService) Update(ctx context.Context, orgID, handle string, in P
 	}
 	if in.PublicURL != nil {
 		if p.PublicURL, err = validatePublicURL(*in.PublicURL); err != nil {
-			return nil, err
-		}
-	}
-	if in.OrgHandle != nil {
-		if p.OrgHandle, err = portalOrgHandle(*in.OrgHandle); err != nil {
 			return nil, err
 		}
 	}
@@ -368,41 +357,61 @@ func (s *registryService) validatePushURL(ctx context.Context, raw string) (stri
 	return u, nil
 }
 
-// validatePublicURL checks the URL browsers use; it may be http, since it is
-// only linked to. Empty means none.
+// validatePublicURL checks the portal organization's URL as browsers reach it, e.g.
+// https://portal.example.com/api-portal/acme; "View in portal" links are built on it,
+// so it names the organization. It may be http, since it is only linked to. Any
+// page of the organization may be pasted: it is cut back to the organization.
+// Empty means none.
 func validatePublicURL(raw string) (*string, error) {
 	if strings.TrimSpace(raw) == "" {
-		return nil, nil //nolint:nilnil // no public URL: links use the push URL
+		return nil, nil //nolint:nilnil // no public URL: links use the default organization under the push URL
 	}
-	u, err := parsePortalURL(raw, "spec.publicUrl", true)
+	u, err := parseAbsoluteURL(raw, "spec.publicUrl", true)
 	if err != nil {
 		return nil, err
 	}
-	return &u, nil
+	m := portalOrgPathPattern.FindStringSubmatch(u.Path)
+	if m == nil {
+		return nil, fmt.Errorf("%w: spec.publicUrl must be the portal organization's URL, e.g. https://portal.example.com/api-portal/<organization>",
+			httpx.ErrInvalidInput)
+	}
+	u.Path, u.RawPath = m[1], ""
+	public := canonicalURL(u)
+	return &public, nil
 }
 
+// parsePortalURL checks a portal's root URL: an absolute URL without
+// credentials, query, fragment or /api-portal.
 func parsePortalURL(raw, field string, allowHTTP bool) (string, error) {
-	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
-	if trimmed == "" || len(trimmed) > maxPortalURLLength {
-		return "", fmt.Errorf("%w: %s is required and must be at most %d characters", httpx.ErrInvalidInput, field, maxPortalURLLength)
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil || u.Host == "" || u.Hostname() == "" {
-		return "", fmt.Errorf("%w: %s must be an absolute URL", httpx.ErrInvalidInput, field)
-	}
-	if u.Scheme != "https" && (!allowHTTP || u.Scheme != "http") {
-		if allowHTTP {
-			return "", fmt.Errorf("%w: %s must be an http or https URL", httpx.ErrInvalidInput, field)
-		}
-		return "", fmt.Errorf("%w: %s must be an https URL", httpx.ErrInvalidInput, field)
-	}
-	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return "", fmt.Errorf("%w: %s must not carry credentials, a query or a fragment", httpx.ErrInvalidInput, field)
+	u, err := parseAbsoluteURL(raw, field, allowHTTP)
+	if err != nil {
+		return "", err
 	}
 	if strings.HasSuffix(u.Path, "/api-portal") || strings.Contains(u.Path, "/api-portal/") {
 		return "", fmt.Errorf("%w: %s must be the portal's root URL, without /api-portal", httpx.ErrInvalidInput, field)
 	}
 	return canonicalURL(u), nil
+}
+
+func parseAbsoluteURL(raw, field string, allowHTTP bool) (*url.URL, error) {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" || len(trimmed) > maxPortalURLLength {
+		return nil, fmt.Errorf("%w: %s is required and must be at most %d characters", httpx.ErrInvalidInput, field, maxPortalURLLength)
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Host == "" || u.Hostname() == "" {
+		return nil, fmt.Errorf("%w: %s must be an absolute URL", httpx.ErrInvalidInput, field)
+	}
+	if u.Scheme != "https" && (!allowHTTP || u.Scheme != "http") {
+		if allowHTTP {
+			return nil, fmt.Errorf("%w: %s must be an http or https URL", httpx.ErrInvalidInput, field)
+		}
+		return nil, fmt.Errorf("%w: %s must be an https URL", httpx.ErrInvalidInput, field)
+	}
+	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return nil, fmt.Errorf("%w: %s must not carry credentials, a query or a fragment", httpx.ErrInvalidInput, field)
+	}
+	return u, nil
 }
 
 // canonicalURL writes a portal URL one way, so the same portal compares equal
@@ -430,18 +439,6 @@ func portalDescription(raw string) (*string, error) {
 		return nil, nil //nolint:nilnil // an empty description is stored as none
 	}
 	return &d, nil
-}
-
-func portalOrgHandle(raw string) (string, error) {
-	h := strings.TrimSpace(raw)
-	if h == "" {
-		return DefaultPortalOrgHandle, nil
-	}
-	if len(h) > maxPortalOrgHandleLength || !portalOrgHandlePattern.MatchString(h) {
-		return "", fmt.Errorf("%w: spec.orgHandle must be at most %d letters, digits, dots, underscores or hyphens",
-			httpx.ErrInvalidInput, maxPortalOrgHandleLength)
-	}
-	return h, nil
 }
 
 // validSharedKey checks a raw shared key and returns it as typed: the portal
@@ -474,7 +471,6 @@ func validPortalStatus(status string) bool {
 func auditPortal(ctx context.Context, p *Portal) {
 	modkit.AuditResource(ctx, portalAuditResource, p.ID.String(), p.Handle)
 	modkit.AuditDetail(ctx, "url", p.URL)
-	modkit.AuditDetail(ctx, "orgHandle", p.OrgHandle)
 	modkit.AuditDetail(ctx, "status", p.Status)
 	if p.PublicURL != nil {
 		modkit.AuditDetail(ctx, "publicUrl", *p.PublicURL)

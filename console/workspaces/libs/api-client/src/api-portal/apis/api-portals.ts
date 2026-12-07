@@ -69,7 +69,6 @@ export function portalFromDocument(doc: APIPortalDocument): APIPortal {
     description: spec.description ?? "",
     url: spec.url ?? "",
     publicUrl: spec.publicUrl,
-    orgHandle: spec.orgHandle ?? "",
     status: doc.status?.state ?? "pending",
     createdBy: doc.status?.createdBy ?? "",
     createdAt: metadata.creationTimestamp ?? "",
@@ -259,6 +258,33 @@ export async function replaceMCPProxyPublicationDraftDefinition(
 ): Promise<void> {
   const token = getToken ? await getToken() : undefined;
   const res = await httpPUT(`${publicationBase(params)}/draft/definition`, body, { token });
+  if (!res.ok) throw await res.json();
+}
+
+/**
+ * Everything the MCP server offered (listed or not) when the draft or the live listing
+ * was last synced with it; a listing saved before that was recorded returns its own
+ * definition.
+ */
+export async function getMCPProxyListingSyncedDefinition(
+  params: MCPProxyPublicationPathParams,
+  which: "draft" | "publication",
+  getToken?: () => Promise<string>,
+): Promise<MCPProxyDefinition> {
+  const token = getToken ? await getToken() : undefined;
+  const res = await httpGET(`${publicationBase(params)}/${which}/synced-definition`, { token });
+  if (!res.ok) throw await res.json();
+  return res.json();
+}
+
+/** Records what the MCP server offered when the draft was synced with it; may be empty. */
+export async function replaceMCPProxyPublicationDraftSyncedDefinition(
+  params: MCPProxyPublicationPathParams,
+  body: MCPProxyDefinition,
+  getToken?: () => Promise<string>,
+): Promise<void> {
+  const token = getToken ? await getToken() : undefined;
+  const res = await httpPUT(`${publicationBase(params)}/draft/synced-definition`, body, { token });
   if (!res.ok) throw await res.json();
 }
 

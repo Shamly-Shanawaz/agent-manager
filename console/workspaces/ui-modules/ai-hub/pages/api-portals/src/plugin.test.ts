@@ -34,7 +34,7 @@ vi.mock("./APIPortalsPage", () => ({ OrgAPIPortals: () => null }));
 describe("apiPortalsPlugin", () => {
   it("declares the plugin at the current API version", () => {
     expect(apiPortalsPlugin.id).toBe("api-portals");
-    expect(apiPortalsPlugin.name).toBe("Portals");
+    expect(apiPortalsPlugin.name).toBe("AI Hubs");
     expect(apiPortalsPlugin.apiVersion).toBe(PLUGIN_API_VERSION);
   });
 
@@ -49,6 +49,27 @@ describe("apiPortalsPlugin", () => {
     expect(loaded.default).toBe(OrgAPIPortals);
   });
 
+  it("puts each listing page under what it publishes, so its trail and nav item continue", () => {
+    const org = absoluteRouteMap.children.org.children;
+    const byId = (id: string) => apiPortalsPlugin.contributions.find((c) => c.id === id);
+    expect(byId("mcp-proxy-listing-page")).toMatchObject({
+      type: "route",
+      level: "org",
+      path: "/org/:orgId/mcp-proxies/view/:proxyId/publish/:portalHandle",
+    });
+    expect(org.mcpProxies.children.view.children.publish.path).toBe(
+      "/org/:orgId/mcp-proxies/view/:proxyId/publish/:portalHandle",
+    );
+    expect(byId("agent-listing-page")).toMatchObject({
+      type: "route",
+      level: "agent",
+      path:
+        "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/publish/:portalHandle",
+    });
+    // No nav item needs to give these pages away any more.
+    expect(byId("nav")).not.toHaveProperty("inactivePaths");
+  });
+
   it("shows the Portals nav item to users who can read portals", () => {
     const nav = apiPortalsPlugin.contributions.find((c) => c.type === "nav-item") as {
       section: string;
@@ -56,7 +77,7 @@ describe("apiPortalsPlugin", () => {
       route: unknown;
       useActivation: () => boolean;
     };
-    expect(nav).toMatchObject({ label: "Portals", section: "infrastructure" });
+    expect(nav).toMatchObject({ label: "AI Hubs", section: "infrastructure" });
     expect(nav.route).toBe(absoluteRouteMap.children.org.children.apiPortals);
     expect(nav.useActivation()).toBe(true);
     expect(access.keys).toContain("api_portal_read");

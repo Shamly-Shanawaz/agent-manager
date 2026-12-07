@@ -17,6 +17,7 @@
 package aihub
 
 import (
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,9 +32,9 @@ const (
 	PortalStatusFailed  = "failed"
 )
 
-// DefaultPortalOrgHandle is the organization handle a portal serves when the
-// registration names none: the one the portal ships with.
-const DefaultPortalOrgHandle = "default"
+// defaultPortalOrgPath is the path of the organization a portal ships with, under its
+// root: where "View in portal" links go when a registration has no public URL.
+const defaultPortalOrgPath = "/api-portal/default"
 
 // Kinds of artifact that can be published.
 const (
@@ -71,10 +72,10 @@ type Portal struct {
 	Description *string   `gorm:"column:description"`
 	// URL is the portal root as this service reaches it; listings are pushed here.
 	URL string `gorm:"column:url"`
-	// PublicURL is the portal root as browsers reach it. Nil means URL.
-	PublicURL *string `gorm:"column:public_url"`
-	// OrgHandle is the organization handle the portal serves, used in its page URLs.
-	OrgHandle string    `gorm:"column:org_handle"`
+	// PublicURL is the portal organization's URL as browsers reach it, e.g.
+	// https://portal.example.com/api-portal/acme. Nil means the default
+	// organization under URL.
+	PublicURL *string   `gorm:"column:public_url"`
 	Status    string    `gorm:"column:status"`
 	CreatedBy *string   `gorm:"column:created_by"`
 	CreatedAt time.Time `gorm:"column:created_at"`
@@ -84,12 +85,13 @@ type Portal struct {
 // TableName returns the table name for Portal.
 func (Portal) TableName() string { return "mod_ai_hub_portals" }
 
-// LinkBase is the portal root to build browser links from.
+// LinkBase is the portal organization's URL to build browser links from: the public
+// URL as given, else the default organization under the push URL.
 func (p *Portal) LinkBase() string {
 	if p.PublicURL != nil && *p.PublicURL != "" {
-		return *p.PublicURL
+		return strings.TrimRight(*p.PublicURL, "/")
 	}
-	return p.URL
+	return strings.TrimRight(p.URL, "/") + defaultPortalOrgPath
 }
 
 // Publication is one item's listing on one portal: its draft, or its live
@@ -121,6 +123,10 @@ type Publication struct {
 	CardURL *string `gorm:"column:card_url"`
 	// Definition is the listing's tools, resources and prompts as JSON.
 	Definition *string `gorm:"column:definition"`
+	// SyncedDefinition is the MCP proxy's whole definition (every tool, resource and
+	// prompt it offered, listed or not) when the listing was last synced with it. Nil
+	// when not known: the listing's own definition stands in.
+	SyncedDefinition *string `gorm:"column:synced_definition"`
 	// AgentVisibility is VISIBLE or HIDDEN.
 	AgentVisibility string `gorm:"column:agent_visibility"`
 	// Tags and Labels (portal view handles) are sent as they are; nil means none.

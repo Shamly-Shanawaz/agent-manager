@@ -21,18 +21,14 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { APIPortalsList } from "./APIPortalsList";
 import { APIPortalEditor } from "./APIPortalEditor";
 import { APIPortalDetail } from "./APIPortalDetail";
-import { MCPProxyListingPage } from "./MCPProxyListingPage/MCPProxyListingPage";
-import { AgentListingPage } from "./AgentListingPage/AgentListingPage";
 
-/** The organization's API portals (list, add, view, edit) and the listings on them. */
+/** The organization's API portals: list, add, view, edit. */
 export const OrgAPIPortals: React.FC = () => (
   <Routes>
     <Route index element={<APIPortalsList />} />
     <Route path="create" element={<APIPortalEditor />} />
     <Route path=":portalHandle" element={<APIPortalDetail />} />
     <Route path=":portalHandle/edit" element={<APIPortalEditor />} />
-    <Route path=":portalHandle/mcp-proxies/:proxyId" element={<MCPProxyListingPage />} />
-    <Route path=":portalHandle/projects/:projectId/agents/:agentId" element={<AgentListingPage />} />
     <Route path="*" element={<Navigate to="." replace />} />
   </Routes>
 );

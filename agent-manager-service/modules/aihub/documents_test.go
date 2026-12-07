@@ -44,8 +44,7 @@ func samplePortal() *Portal {
 		DisplayName: "Partners Portal",
 		Description: strPtr("For partners"),
 		URL:         "https://partners.internal",
-		PublicURL:   strPtr("https://partners.example.com"),
-		OrgHandle:   "default",
+		PublicURL:   strPtr("https://partners.example.com/api-portal/acme"),
 		Status:      PortalStatusActive,
 		CreatedBy:   strPtr("admin"),
 		CreatedAt:   created,
@@ -70,8 +69,7 @@ func TestAPIPortalDocument(t *testing.T) {
 	assert.Equal(t, "admin", *doc.Status.CreatedBy)
 	assert.Equal(t, "Partners Portal", *doc.Spec.DisplayName)
 	assert.Equal(t, "https://partners.internal", *doc.Spec.Url)
-	assert.Equal(t, "https://partners.example.com", *doc.Spec.PublicUrl)
-	assert.Equal(t, "default", *doc.Spec.OrgHandle)
+	assert.Equal(t, "https://partners.example.com/api-portal/acme", *doc.Spec.PublicUrl)
 	assert.Equal(t, PortalStatusActive, doc.Status.State)
 
 	raw, err := json.Marshal(doc)
@@ -108,14 +106,14 @@ func TestAPIPortalList(t *testing.T) {
 func TestPortalInputFromDocument(t *testing.T) {
 	spec := aihubspec.ApiPortalSpec{
 		DisplayName: strPtr("Partners"), Url: strPtr("https://p.example.com"),
-		SharedKey: strPtr(strings.Repeat("a", 64)), OrgHandle: strPtr("acme"),
+		SharedKey: strPtr(strings.Repeat("a", 64)),
 	}
 
 	in, err := portalInputFromDocument(portalDoc("partners", spec))
 	require.NoError(t, err)
 	assert.Equal(t, PortalInput{
 		Name: "Partners", Handle: "partners", URL: "https://p.example.com",
-		SharedKey: strings.Repeat("a", 64), OrgHandle: "acme",
+		SharedKey: strings.Repeat("a", 64),
 	}, in)
 
 	bad := map[string]aihubspec.ApiPortalDocument{

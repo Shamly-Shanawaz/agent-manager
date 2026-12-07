@@ -29,9 +29,12 @@ export interface APIPortal {
   description: string;
   /** The portal root this service pushes listings to. */
   url: string;
-  /** The portal root browsers reach, for links; unset means url. */
+  /**
+   * The portal organization's URL as browsers reach it, e.g.
+   * https://portal.example.com/api-portal/acme, for "View in portal" links;
+   * unset means the default organization under url.
+   */
   publicUrl?: string;
-  orgHandle: string;
   status: APIPortalStatus;
   createdBy: string;
   createdAt: string;
@@ -45,7 +48,6 @@ export interface APIPortalCreateRequest {
   description?: string;
   url: string;
   publicUrl?: string;
-  orgHandle?: string;
   /** The raw shared key the portal accepts, 64 hex characters. */
   sharedKey: string;
 }
@@ -55,9 +57,8 @@ export interface APIPortalUpdateRequest {
   name?: string;
   description?: string;
   url?: string;
-  /** An empty string clears it, so links use url. */
+  /** An empty string clears it, so links use the default organization under url. */
   publicUrl?: string;
-  orgHandle?: string;
   /** A new shared key replaces the stored one. */
   sharedKey?: string;
 }
@@ -121,9 +122,8 @@ export interface APIPortalSpec {
   displayName?: string;
   description?: string;
   url?: string;
-  /** On update, an empty string clears it, so links use url. */
+  /** On update, an empty string clears it, so links use the default organization under url. */
   publicUrl?: string;
-  orgHandle?: string;
   /** Write-only: never returned. */
   sharedKey?: string;
 }

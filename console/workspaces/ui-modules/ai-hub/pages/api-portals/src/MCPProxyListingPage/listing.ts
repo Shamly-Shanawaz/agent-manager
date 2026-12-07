@@ -101,6 +101,91 @@ export function countEntries(def: MCPProxyDefinition | undefined): number {
   );
 }
 
+/** An entry's content with its keys sorted, so entries compare the same however stored. */
+function stableJSON(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJSON).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJSON(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** How an entry of the MCP server differs from what the listing was last synced with. */
+export type ServerChangeKind = "new" | "changed" | "removed";
+
+export interface ServerChange {
+  kind: ListingKind;
+  name: string;
+  change: ServerChangeKind;
+}
+
+const byName = (entries: Record<string, unknown>[] | undefined) =>
+  new Map((entries ?? []).map((entry) => [entryName(entry), entry]));
+
+/**
+ * What changed on the MCP server since the listing was synced with it: entries it
+ * offers now that it didn't then (new), entries whose content changed (changed), and
+ * entries the listing knew (synced or listed) that it no longer offers (removed).
+ */
+export function serverChanges(
+  listed: MCPProxyDefinition,
+  synced: MCPProxyDefinition,
+  server: MCPProxyDefinition,
+): ServerChange[] {
+  const out: ServerChange[] = [];
+  for (const kind of LISTING_KINDS) {
+    const was = byName(synced[kind]);
+    const listedNow = byName(listed[kind]);
+    const now = byName(server[kind]);
+    for (const [name, entry] of now) {
+      const before = was.get(name);
+      if (!before) out.push({ kind, name, change: "new" });
+      else if (stableJSON(before) !== stableJSON(entry)) out.push({ kind, name, change: "changed" });
+    }
+    for (const name of new Set([...was.keys(), ...listedNow.keys()])) {
+      if (!now.has(name)) out.push({ kind, name, change: "removed" });
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether the MCP server now offers an entirely different set (for example, after its
+ * endpoint changed): both offer something, and no entry is in both.
+ */
+export function isNewEntrySet(synced: MCPProxyDefinition, server: MCPProxyDefinition): boolean {
+  if (countEntries(synced) === 0 || countEntries(server) === 0) return false;
+  return LISTING_KINDS.every((kind) => {
+    const was = byName(synced[kind]);
+    return (server[kind] ?? []).every((entry) => !was.has(entryName(entry)));
+  });
+}
+
+/**
+ * The listing after syncing with the MCP server: what stays listed takes the server's
+ * content, what the server dropped goes, and new entries are added, ticked. Entries
+ * the user left out stay left out.
+ */
+export function syncDefinition(
+  listed: MCPProxyDefinition,
+  synced: MCPProxyDefinition,
+  server: MCPProxyDefinition,
+): MCPProxyDefinition {
+  const out: MCPProxyDefinition = { tools: [], resources: [], prompts: [] };
+  for (const kind of LISTING_KINDS) {
+    const was = byName(synced[kind]);
+    const listedNow = byName(listed[kind]);
+    out[kind] = (server[kind] ?? []).filter((entry) => {
+      const name = entryName(entry);
+      return listedNow.has(name) || !was.has(name);
+    });
+  }
+  return out;
+}
+
 /** Whether two definitions list the same entries (compared by content, any order). */
 export function sameDefinition(
   a: MCPProxyDefinition,

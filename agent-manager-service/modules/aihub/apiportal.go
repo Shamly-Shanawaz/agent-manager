@@ -86,7 +86,6 @@ func publishingManifest() (perms []modkit.Permission, audits []modkit.AuditActio
 	portalDetails := map[string]string{
 		"url":                       "url",
 		"publicUrl":                 "url",
-		"orgHandle":                 "name",
 		"status":                    "enum",
 		portalAuditKeyRotatedDetail: "flag",
 		portalAuditKeyFingerprint:   "fingerprint",

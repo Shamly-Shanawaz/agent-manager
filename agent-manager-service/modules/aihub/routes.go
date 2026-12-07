@@ -46,15 +46,16 @@ var routeOptions = map[string][]modkit.RouteOption{
 	"DELETE /api-portals/{portalHandle}": {modkit.AuditFailClosed()},
 	// The portal page checks the connection on every view: one record per caller every 15
 	// minutes is enough.
-	"POST /api-portals/{portalHandle}/check-connection":    {modkit.Audit(ActionCheckPortal), modkit.AuditCoalesce(15 * time.Minute)},
-	"PUT " + mcpPublicationBase + "/draft":                 {modkit.Audit(ActionSaveDraft)},
-	"PUT " + mcpPublicationBase + "/draft/definition":      {modkit.Audit(ActionReplaceDefinition)},
-	"POST " + mcpPublicationBase + "/unpublish":            {modkit.Audit(ActionUnpublish)},
-	"POST " + mcpPublicationBase + "/deprecate":            {modkit.Audit(ActionDeprecate)},
-	"PUT " + mcpPublicationBase + "/draft/thumbnail":       {modkit.Audit(ActionSaveThumbnail)},
-	"DELETE " + mcpPublicationBase + "/draft/thumbnail":    {modkit.Audit(ActionDeleteThumbnail)},
-	"PUT " + mcpPublicationBase + "/draft/landing-page":    {modkit.Audit(ActionSaveLandingPage)},
-	"DELETE " + mcpPublicationBase + "/draft/landing-page": {modkit.Audit(ActionDeleteLandingPage)},
+	"POST /api-portals/{portalHandle}/check-connection":      {modkit.Audit(ActionCheckPortal), modkit.AuditCoalesce(15 * time.Minute)},
+	"PUT " + mcpPublicationBase + "/draft":                   {modkit.Audit(ActionSaveDraft)},
+	"PUT " + mcpPublicationBase + "/draft/definition":        {modkit.Audit(ActionReplaceDefinition)},
+	"PUT " + mcpPublicationBase + "/draft/synced-definition": {modkit.Audit(ActionReplaceDefinition)},
+	"POST " + mcpPublicationBase + "/unpublish":              {modkit.Audit(ActionUnpublish)},
+	"POST " + mcpPublicationBase + "/deprecate":              {modkit.Audit(ActionDeprecate)},
+	"PUT " + mcpPublicationBase + "/draft/thumbnail":         {modkit.Audit(ActionSaveThumbnail)},
+	"DELETE " + mcpPublicationBase + "/draft/thumbnail":      {modkit.Audit(ActionDeleteThumbnail)},
+	"PUT " + mcpPublicationBase + "/draft/landing-page":      {modkit.Audit(ActionSaveLandingPage)},
+	"DELETE " + mcpPublicationBase + "/draft/landing-page":   {modkit.Audit(ActionDeleteLandingPage)},
 
 	"PUT " + agentPublicationBase + "/draft":                 {modkit.Audit(ActionSaveDraft)},
 	"POST " + agentPublicationBase + "/unpublish":            {modkit.Audit(ActionUnpublish)},
@@ -85,6 +86,10 @@ func RegisterMCPRoutes(rr Router, c MCPController) {
 		c.GetMCPProxyDraftDefinition)
 	rr.HandleFuncWithValidationAndAuthz("PUT "+mcpPublicationBase+"/draft/definition", portalperm.PublicationsPublish,
 		c.ReplaceMCPProxyDraftDefinition)
+	rr.HandleFuncWithValidationAndAuthz("GET "+mcpPublicationBase+"/draft/synced-definition", portalperm.PublicationsRead,
+		c.GetMCPProxyDraftSyncedDefinition)
+	rr.HandleFuncWithValidationAndAuthz("PUT "+mcpPublicationBase+"/draft/synced-definition", portalperm.PublicationsPublish,
+		c.ReplaceMCPProxyDraftSyncedDefinition)
 	rr.HandleFuncWithValidationAndAuthz("GET "+mcpPublicationBase+"/draft/thumbnail", portalperm.PublicationsRead,
 		c.GetMCPProxyDraftThumbnail)
 	rr.HandleFuncWithValidationAndAuthz("PUT "+mcpPublicationBase+"/draft/thumbnail", portalperm.PublicationsPublish,
@@ -101,6 +106,8 @@ func RegisterMCPRoutes(rr Router, c MCPController) {
 		c.GetMCPProxyPublication)
 	rr.HandleFuncWithValidationAndAuthz("GET "+mcpPublicationBase+"/publication/definition", portalperm.PublicationsRead,
 		c.GetMCPProxyPublicationDefinition)
+	rr.HandleFuncWithValidationAndAuthz("GET "+mcpPublicationBase+"/publication/synced-definition", portalperm.PublicationsRead,
+		c.GetMCPProxyPublicationSyncedDefinition)
 	rr.HandleFuncWithValidationAndAuthz("GET "+mcpPublicationBase+"/publication/thumbnail", portalperm.PublicationsRead,
 		c.GetMCPProxyPublicationThumbnail)
 	rr.HandleFuncWithValidationAndAuthz("GET "+mcpPublicationBase+"/publication/landing-page", portalperm.PublicationsRead,

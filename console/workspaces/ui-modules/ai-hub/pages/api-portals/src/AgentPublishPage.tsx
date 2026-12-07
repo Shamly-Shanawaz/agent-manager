@@ -80,9 +80,10 @@ function AgentPublishContent() {
     { enabled: external },
   );
 
-  const listingNode = absoluteRouteMap.children.org.children.apiPortals.children.agentPortalListing;
+  const listingNode = absoluteRouteMap.children.org.children.projects.children.agents.children
+    .environment.children.publish.children.portal;
   const openListing = (portalHandle: string) =>
-    navigate(generatePath(listingNode.path, { orgId, portalHandle, projectId, agentId }), {
+    navigate(generatePath(listingNode.path, { orgId, projectId, agentId, envId, portalHandle }), {
       state: returnToState(location),
     });
 

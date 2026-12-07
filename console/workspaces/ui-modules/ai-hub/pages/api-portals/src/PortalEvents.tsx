@@ -46,8 +46,8 @@ import {
   formatRelativeTime,
   useConfirmationDialog,
 } from "@agent-management-platform/shared-component";
-import type { WebhookSecret } from "@agent-management-platform/types";
-import { webhookTargetUrl } from "./apiPortalSetup";
+import { globalConfig, type WebhookSecret } from "@agent-management-platform/types";
+import { AGENT_MANAGER_PLACEHOLDER, webhookTargetUrl } from "./apiPortalSetup";
 
 export interface PortalEventsProps {
   orgId?: string;
@@ -111,6 +111,8 @@ export function PortalEvents({
   // The value lives in component state only: shown once, right after it is issued,
   // and gone when the page is left.
   const [issued, setIssued] = useState<string>();
+  const internalUrl = globalConfig?.gatewayControlPlaneUrl?.trim();
+  const targetUrl = webhookTargetUrl(internalUrl);
 
   if (!canRead) {
     return <Alert severity="info">You need permission to view webhook secrets.</Alert>;
@@ -274,11 +276,13 @@ export function PortalEvents({
           Settings → Webhooks → Add webhook. Use this target URL and the secret, with the
           subscription plan and subscription events.
         </Typography>
-        <CodeBlock code={webhookTargetUrl()} language="text" fieldId="webhook-target-url" />
-        <Typography variant="caption" color="text.secondary">
-          Replace <code>{"<agent-manager-internal-url>"}</code> with this control plane&apos;s
-          internal address as the portal reaches it.
-        </Typography>
+        <CodeBlock code={targetUrl} language="text" fieldId="webhook-target-url" />
+        {!internalUrl && (
+          <Typography variant="caption" color="text.secondary">
+            Replace <code>{AGENT_MANAGER_PLACEHOLDER}</code> with this control plane&apos;s
+            internal address as the portal reaches it.
+          </Typography>
+        )}
       </Step>
     </Stack>
   );

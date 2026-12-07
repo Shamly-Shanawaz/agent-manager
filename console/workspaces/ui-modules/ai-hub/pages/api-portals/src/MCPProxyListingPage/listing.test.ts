@@ -31,6 +31,9 @@ import {
   samePlanIds,
   toggleListingPlan,
   urlProblem,
+  serverChanges,
+  isNewEntrySet,
+  syncDefinition,
   type ListingDetails,
 } from "./listing";
 
@@ -204,5 +207,41 @@ describe("definitionFromProxy", () => {
       ],
     } as unknown as MCPProxy;
     expect(definitionFromProxy(proxy)).toEqual({ tools, resources: [], prompts: [] });
+  });
+});
+
+describe("syncing a listing with its MCP server", () => {
+  const def = (...tools: Record<string, unknown>[]) => ({ tools, resources: [], prompts: [] });
+  const ask = { name: "ask", description: "Ask" };
+  const read = { name: "read_wiki", description: "Read" };
+  const askV2 = { description: "Ask anything", name: "ask" };
+  const search = { name: "search" };
+
+  it("finds new, changed and removed entries against what was synced", () => {
+    // Synced with ask + read_wiki; read_wiki left out on purpose; now ask changed,
+    // read_wiki is gone and search is new.
+    expect(serverChanges(def(ask), def(ask, read), def(askV2, search))).toEqual([
+      { kind: "tools", name: "ask", change: "changed" },
+      { kind: "tools", name: "search", change: "new" },
+      { kind: "tools", name: "read_wiki", change: "removed" },
+    ]);
+  });
+
+  it("sees no change when only the user left entries out, or keys are in another order", () => {
+    const sorted = { description: "Read", name: "read_wiki" };
+    expect(serverChanges(def(ask), def(ask, read), def(ask, sorted))).toEqual([]);
+  });
+
+  it("takes the server's changes, keeps what was left out out, and ticks new entries", () => {
+    expect(syncDefinition(def(ask), def(ask, read), def(askV2, read, search))).toEqual(
+      def(askV2, search),
+    );
+  });
+
+  it("tells an entirely different set from a few changes", () => {
+    expect(isNewEntrySet(def(ask, read), def(search))).toBe(true);
+    expect(isNewEntrySet(def(ask, read), def(ask, search))).toBe(false);
+    expect(isNewEntrySet(def(), def(search)), "nothing synced yet").toBe(false);
+    expect(isNewEntrySet(def(ask), def()), "the server offers nothing").toBe(false);
   });
 });

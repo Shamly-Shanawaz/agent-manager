@@ -25,7 +25,7 @@ import { orgName, uniqueName } from '../support/env';
 // PORTAL_SHARED_KEY (a portal access key made in it), and a deployed MCP server with tools
 // (MCP_SERVER, default: deepwiki). Skipped without PORTAL_SHARED_KEY.
 const portalUrl = process.env.PORTAL_URL ?? 'https://host.docker.internal:19543';
-const publicUrl = process.env.PORTAL_PUBLIC_URL ?? 'https://localhost:19543';
+const publicUrl = process.env.PORTAL_PUBLIC_URL ?? 'https://localhost:19543/api-portal/default';
 const proxyId = process.env.MCP_SERVER ?? 'deepwiki';
 const sharedKey = process.env.PORTAL_SHARED_KEY;
 
@@ -60,7 +60,7 @@ test.describe('MCP server listing page', () => {
   });
 
   test('configure, publish, republish, unpublish, then publish again', async ({ page, api }) => {
-    const listingPage = `/org/${orgName}/api-portals/${portalHandle}/mcp-proxies/${proxyId}`;
+    const listingPage = `/org/${orgName}/mcp-proxies/view/${proxyId}/publish/${portalHandle}`;
     // After Publish, Unpublish or Deprecate the listing page goes back to where it was opened.
     const backOnPublishTab = async (toast: string) => {
       await expect(page.getByText(toast)).toBeVisible();
@@ -72,8 +72,12 @@ test.describe('MCP server listing page', () => {
     await page.getByRole('tab', { name: 'Publish' }).click();
     await expect(page).toHaveURL(/[?&]tab=publish/);
     await page.getByRole('button', { name: `Configure & publish on ${portalName}` }).click();
-    await expect(page).toHaveURL(new RegExp(`/api-portals/${portalHandle}/mcp-proxies/${proxyId}$`));
+    // Under the server's own page: its trail continues, and MCP servers stays highlighted.
+    await expect(page).toHaveURL(new RegExp(`/mcp-proxies/view/${proxyId}/publish/${portalHandle}$`));
     await expect(page.getByRole('heading', { name: /^Publish / })).toBeVisible();
+    const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await expect(trail).toContainText(/^MCP servers.+Publish to /);
+    await expect(trail).toContainText(`Publish to ${portalName}`);
     // Nothing is live yet: the Published side of the version switch is off.
     await expect(page.getByRole('button', { name: 'Published', exact: true })).toBeDisabled();
 
@@ -169,7 +173,7 @@ test.describe('MCP server listing page', () => {
     });
     const onPortal = async () =>
       (await portalApi.get(`/api-portal/api/v0.9/mcp-servers/${proxyId}`)).json();
-    const listingPage = `/org/${orgName}/api-portals/${portalHandle}/mcp-proxies/${proxyId}`;
+    const listingPage = `/org/${orgName}/mcp-proxies/view/${proxyId}/publish/${portalHandle}`;
     /** Opens the listing page on its draft (a live listing opens on the published version). */
     const openDraft = async () => {
       await page.goto(listingPage);

@@ -81,7 +81,7 @@ const portalDoc = {
   apiVersion: "ai-control-plane.choreolabs.com/v1",
   kind: "ApiPortal",
   metadata: { name: "partners", uid: "u1" },
-  spec: { displayName: "Partners", url: "https://p.example.com", orgHandle: "default" },
+  spec: { displayName: "Partners", url: "https://p.example.com" },
   status: { state: "active" },
 };
 

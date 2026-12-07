@@ -742,6 +742,115 @@ paths:
               schema:
                 $ref: "#/components/schemas/PortalErrorResponse"
 
+  /api-portals/{portalHandle}/mcp-proxies/{proxyId}/draft/synced-definition:
+    parameters:
+      - name: portalHandle
+        in: path
+        required: true
+        description: API portal handle
+        schema:
+          type: string
+      - name: proxyId
+        in: path
+        required: true
+        description: MCP proxy handle
+        schema:
+          type: string
+    get:
+      tags:
+        - API Portals
+      summary: Get what the MCP server offered when the draft listing was last synced
+      description: |
+        Every tool, resource and prompt the MCP proxy offered (listed or not) when
+        the draft was last synced with it, so changes on the server since can be
+        shown. A listing saved before this was recorded returns its own definition.
+      operationId: getMCPProxyPublicationDraftSyncedDefinition
+      responses:
+        "200":
+          description: The synced definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MCPProxyDefinition"
+        "404":
+          description: API portal, MCP proxy or draft not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "400":
+          description: The MCP proxy belongs to a project; only organization-level MCP proxies are published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "503":
+          description: The AI Gateway module, which describes MCP proxies, is not available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+    put:
+      tags:
+        - API Portals
+      summary: Record what the MCP server offered when the draft listing was synced
+      description: |
+        Records every tool, resource and prompt the MCP proxy offered when the
+        user synced the draft with it. Each entry is an object with a name; it
+        may be empty. Nothing is sent to the portal.
+      operationId: replaceMCPProxyPublicationDraftSyncedDefinition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MCPProxyDefinition"
+      responses:
+        "204":
+          description: Synced definition recorded
+        "400":
+          description: Invalid definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "404":
+          description: API portal, MCP proxy or draft not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "413":
+          description: Definition too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "409":
+          description: The draft changed since it was read; read it again and retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "503":
+          description: The AI Gateway module, which describes MCP proxies, is not available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+
   /api-portals/{portalHandle}/mcp-proxies/{proxyId}/draft/thumbnail:
     parameters:
       - name: portalHandle
@@ -1064,6 +1173,60 @@ paths:
       responses:
         "200":
           description: Published definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MCPProxyDefinition"
+        "404":
+          description: API portal or MCP proxy not found, or not published there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "400":
+          description: The MCP proxy belongs to a project; only organization-level MCP proxies are published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+        "503":
+          description: The AI Gateway module, which describes MCP proxies, is not available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalErrorResponse"
+
+  /api-portals/{portalHandle}/mcp-proxies/{proxyId}/publication/synced-definition:
+    parameters:
+      - name: portalHandle
+        in: path
+        required: true
+        description: API portal handle
+        schema:
+          type: string
+      - name: proxyId
+        in: path
+        required: true
+        description: MCP proxy handle
+        schema:
+          type: string
+    get:
+      tags:
+        - API Portals
+      summary: Get what the MCP server offered when the published listing was last synced
+      description: |
+        As the draft's synced definition, for the published listing. A listing
+        published before this was recorded returns its own definition.
+      operationId: getMCPProxyPublicationSyncedDefinition
+      responses:
+        "200":
+          description: The synced definition
           content:
             application/json:
               schema:
@@ -2640,14 +2803,12 @@ components:
           type: string
           maxLength: 500
           description: |
-            The portal's root URL as people's browsers reach it, for "View in
-            portal" links. Defaults to url. On update, an empty string clears
-            it, so links use url.
-        orgHandle:
-          type: string
-          maxLength: 100
-          pattern: "^[A-Za-z0-9._-]+$"
-          description: The organization handle the portal serves (in its page URLs). Defaults to "default".
+            The portal organization's URL as people's browsers reach it, e.g.
+            https://portal.example.com/api-portal/acme; "View in portal" links
+            are built on it. Any page of the organization may be given: it is
+            cut back to the organization. Defaults to the default organization
+            under url (<url>/api-portal/default). On update, an empty string
+            clears it.
         sharedKey:
           type: string
           pattern: "^[0-9a-fA-F]{64}$"

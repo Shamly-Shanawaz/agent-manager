@@ -59,7 +59,7 @@ func toAPIPortalDocument(p *Portal) aihubspec.ApiPortalDocument {
 		updated := p.UpdatedAt
 		status.UpdateTimestamp = &updated
 	}
-	displayName, url, orgHandle := p.DisplayName, p.URL, p.OrgHandle
+	displayName, url := p.DisplayName, p.URL
 	description := valueOrEmpty(p.Description)
 	return aihubspec.ApiPortalDocument{
 		ApiVersion: GroupVersion,
@@ -70,7 +70,6 @@ func toAPIPortalDocument(p *Portal) aihubspec.ApiPortalDocument {
 			Description: &description,
 			Url:         &url,
 			PublicUrl:   p.PublicURL,
-			OrgHandle:   &orgHandle,
 		},
 		Status: &status,
 	}
@@ -113,7 +112,6 @@ func portalInputFromDocument(doc aihubspec.ApiPortalDocument) (PortalInput, erro
 		URL:         *doc.Spec.Url,
 		Description: valueOrEmpty(doc.Spec.Description),
 		PublicURL:   valueOrEmpty(doc.Spec.PublicUrl),
-		OrgHandle:   valueOrEmpty(doc.Spec.OrgHandle),
 		SharedKey:   valueOrEmpty(doc.Spec.SharedKey),
 	}, nil
 }
@@ -133,7 +131,6 @@ func portalUpdateFromDocument(doc aihubspec.ApiPortalDocument, handle string) (P
 		Description: doc.Spec.Description,
 		URL:         doc.Spec.Url,
 		PublicURL:   doc.Spec.PublicUrl,
-		OrgHandle:   doc.Spec.OrgHandle,
 		SharedKey:   doc.Spec.SharedKey,
 	}, nil
 }

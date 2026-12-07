@@ -544,8 +544,7 @@ Unique (org_id, handle) and (org_id, id).
 | display_name | short text (255) | no | |
 | description | short text (1000) | yes | |
 | url | short text (500) | no | Where the control plane calls the portal (stored canonical). Unique per organization |
-| public_url | short text (500) | yes | Where people open the portal ("View in portal" links) |
-| org_handle | short text (100) | no | The portal organization's handle, for listing links |
+| public_url | short text (500) | yes | The portal organization's URL as people open it, e.g. `https://portal.example.com/api-portal/acme` ("View in portal" links); none means `<url>/api-portal/default` |
 | status | short text (16) | no | `pending`, `active` or `failed` |
 | created_by | short text (255) | yes | |
 | created_at, updated_at | time | no | |

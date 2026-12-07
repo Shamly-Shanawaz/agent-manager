@@ -51,7 +51,7 @@ function useAgentPublishActivation(): PluginActivationState {
 
 export const apiPortalsPlugin: PluginManifest = {
   id: "api-portals",
-  name: "Portals",
+  name: "AI Hubs",
   apiVersion: PLUGIN_API_VERSION,
   contributions: [
     {
@@ -68,16 +68,22 @@ export const apiPortalsPlugin: PluginManifest = {
       level: "org",
       section: "infrastructure",
       order: 20,
-      label: "Portals",
+      label: "AI Hubs",
       icon: Store,
       route: orgNav.apiPortals,
-      // A listing page belongs to the MCP server or agent being published (as the API
-      // Control Plane's publish page belongs to its API): those items highlight instead.
-      inactivePaths: [
-        orgNav.apiPortals.children.mcpProxyListing.path,
-        orgNav.apiPortals.children.agentPortalListing.path,
-      ],
       useActivation: () => useFeatureAccess("api_portal_read"),
+    },
+    {
+      // An MCP server's listing on one portal, under the server's own page (as the API
+      // Control Plane's publish page is under its API), so MCP servers stays highlighted.
+      type: "route",
+      id: "mcp-proxy-listing-page",
+      level: "org",
+      path: orgNav.mcpProxies.children.view.children.publish.path,
+      load: () =>
+        import("./MCPProxyListingPage/MCPProxyListingPage").then((m) => ({
+          default: m.MCPProxyListingPage,
+        })),
     },
     {
       // An organization MCP server's page, Publish tab: every portal, the
@@ -102,6 +108,17 @@ export const apiPortalsPlugin: PluginManifest = {
       level: "agent",
       path: agentEnv.publish.path,
       load: () => import("./AgentPublishPage").then((m) => ({ default: m.AgentPublishPage })),
+    },
+    {
+      // The agent's listing on one portal, under its Publish tab.
+      type: "route",
+      id: "agent-listing-page",
+      level: "agent",
+      path: agentEnv.publish.children.portal.path,
+      load: () =>
+        import("./AgentListingPage/AgentListingPage").then((m) => ({
+          default: m.AgentListingPage,
+        })),
     },
     {
       type: "agent-tab",

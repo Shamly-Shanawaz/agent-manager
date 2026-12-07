@@ -18,6 +18,7 @@
 
 import {
   Alert,
+  AlertTitle,
   Box,
   Button,
   Checkbox,
@@ -36,6 +37,8 @@ import {
   entryName,
   LISTING_KINDS,
   type ListingKind,
+  type ServerChange,
+  type ServerChangeKind,
 } from "../listing";
 
 const KIND_LABEL: Record<ListingKind, string> = {
@@ -44,17 +47,44 @@ const KIND_LABEL: Record<ListingKind, string> = {
   prompts: "Prompts",
 };
 
+const ONE_OF_KIND: Record<ListingKind, string> = {
+  tools: "tool",
+  resources: "resource",
+  prompts: "prompt",
+};
+
+const CHANGE_LABEL: Record<ServerChangeKind, string> = {
+  new: "New",
+  changed: "Changed",
+  removed: "Removed",
+};
+
+const CHANGE_COLOR: Record<ServerChangeKind, "success" | "info" | "error"> = {
+  new: "success",
+  changed: "info",
+  removed: "error",
+};
+
 interface ListingToolsTabProps {
   definition: MCPProxyDefinition;
   onChange: (next: MCPProxyDefinition) => void;
   /**
-   * What the MCP server serves now, to choose from. Without it (a server that isn't
-   * deployed, or the read-only published view) the listing's own entries are shown.
+   * What the MCP server offered when the listing was last synced with it: the entries
+   * to choose from. Without it (the read-only published view) the listing's own
+   * entries are shown.
    */
+  syncedDefinition?: MCPProxyDefinition;
+  /** What the MCP server offers now, to mark entries it no longer offers. */
   serverDefinition?: MCPProxyDefinition;
-  /** The MCP server now serves something different from the saved listing. */
-  serverChanged: boolean;
-  /** Replaces the listing's entries with what the server serves now. */
+  /** What changed on the server since the sync; shown until the user syncs. */
+  changes: ServerChange[];
+  /** The server offers an entirely different set: replacing, not syncing, is offered. */
+  newEntrySet: boolean;
+  /** Takes the server's changes into the listing (new entries ticked). */
+  onSync: () => void;
+  /** Asks, then replaces the listing's entries with everything the server offers. */
+  onReplace: () => void;
+  /** Lists everything the server offers, for a listing that lists nothing. */
   onLoadFromServer: () => void;
   disabled: boolean;
 }
@@ -67,16 +97,20 @@ type Row = {
 };
 
 /**
- * The rows of one kind: the server's entries in its order, then listed entries
- * the server no longer serves.
+ * The rows of one kind: the entries the listing was synced with, in that order, then
+ * listed entries it doesn't have. Entries the server offered since show only among the
+ * changes until the user syncs.
  */
 function rowsOf(
   kind: ListingKind,
   definition: MCPProxyDefinition,
+  syncedDefinition: MCPProxyDefinition | undefined,
   serverDefinition: MCPProxyDefinition | undefined,
 ): Row[] {
   const listed = definition[kind] ?? [];
-  if (!serverDefinition) {
+  const served = new Set((serverDefinition?.[kind] ?? []).map(entryName));
+  const onServer = (name: string) => !serverDefinition || served.has(name);
+  if (!syncedDefinition) {
     return listed.map((entry) => ({
       entry,
       name: entryName(entry),
@@ -87,26 +121,26 @@ function rowsOf(
   const listedByName = new Map(
     listed.map((entry) => [entryName(entry), entry]),
   );
-  const served = serverDefinition[kind] ?? [];
-  const servedNames = new Set(served.map(entryName));
+  const known = syncedDefinition[kind] ?? [];
+  const knownNames = new Set(known.map(entryName));
   return [
-    ...served.map((entry) => {
+    ...known.map((entry) => {
       const name = entryName(entry);
-      // A listed entry keeps its own text until the listing is loaded from the server again.
+      // A listed entry keeps its own text until the listing is synced again.
       return {
         entry: listedByName.get(name) ?? entry,
         name,
         selected: listedByName.has(name),
-        onServer: true,
+        onServer: onServer(name),
       };
     }),
     ...listed
-      .filter((entry) => !servedNames.has(entryName(entry)))
+      .filter((entry) => !knownNames.has(entryName(entry)))
       .map((entry) => ({
         entry,
         name: entryName(entry),
         selected: true,
-        onServer: false,
+        onServer: onServer(entryName(entry)),
       })),
   ];
 }
@@ -119,12 +153,16 @@ function rowsOf(
 export function ListingToolsTab({
   definition,
   onChange,
+  syncedDefinition,
   serverDefinition,
-  serverChanged,
+  changes,
+  newEntrySet,
+  onSync,
+  onReplace,
   onLoadFromServer,
   disabled,
 }: ListingToolsTabProps) {
-  const selectable = !!serverDefinition;
+  const selectable = !!syncedDefinition;
   const setKind = (kind: ListingKind, rows: Row[]) =>
     onChange({
       ...definition,
@@ -145,7 +183,7 @@ export function ListingToolsTab({
 
   const kinds = LISTING_KINDS.map((kind) => ({
     kind,
-    rows: rowsOf(kind, definition, serverDefinition),
+    rows: rowsOf(kind, definition, syncedDefinition, serverDefinition),
   })).filter(({ rows }) => rows.length > 0);
 
   return (
@@ -156,11 +194,58 @@ export function ListingToolsTab({
           the portal.
         </Typography>
       )}
-      {serverChanged && (
-        <Alert severity="info" action={loadButton}>
-          The MCP server&apos;s tools, resources or prompts have changed since
-          this listing was made.
+      {newEntrySet ? (
+        <Alert
+          severity="warning"
+          action={
+            <Button
+              size="small"
+              startIcon={<RefreshCw size={14} />}
+              onClick={onReplace}
+              disabled={disabled}
+            >
+              Replace…
+            </Button>
+          }
+        >
+          <AlertTitle>The MCP server offers a completely different set</AlertTitle>
+          None of its tools, resources or prompts are the ones this listing was made
+          from, for example after its endpoint changed. Replace the listing&apos;s with
+          them?
         </Alert>
+      ) : (
+        changes.length > 0 && (
+          <Alert
+            severity="info"
+            action={
+              <Button
+                size="small"
+                startIcon={<RefreshCw size={14} />}
+                onClick={onSync}
+                disabled={disabled}
+              >
+                Sync
+              </Button>
+            }
+          >
+            <AlertTitle>The MCP server changed since this listing was synced</AlertTitle>
+            <Typography variant="body2" sx={{ mb: 1 }}>
+              Sync adds the new ones (ticked), updates the changed ones and drops the
+              removed ones. What you left out stays out.
+            </Typography>
+            <Stack direction="row" useFlexGap spacing={0.5} sx={{ flexWrap: "wrap" }}>
+              {changes.map((c) => (
+                <Chip
+                  key={`${c.change}-${c.kind}-${c.name}`}
+                  size="small"
+                  variant="outlined"
+                  color={CHANGE_COLOR[c.change]}
+                  label={`${CHANGE_LABEL[c.change]} ${ONE_OF_KIND[c.kind]}: ${c.name}`}
+                />
+              ))}
+            </Stack>
+          </Alert>
+        )
       )}
       {kinds.length === 0 ? (
         <StateNotice
@@ -170,7 +255,7 @@ export function ListingToolsTab({
           tone="warning"
           title="Nothing to list"
           description="A listing needs at least one tool, resource or prompt. Load them from the MCP server."
-          actions={serverChanged ? undefined : loadButton}
+          actions={changes.length > 0 ? undefined : loadButton}
         />
       ) : (
         <>

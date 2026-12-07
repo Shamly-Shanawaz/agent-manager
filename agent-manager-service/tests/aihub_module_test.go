@@ -1348,7 +1348,7 @@ func TestAgentSubscriptionsFromThePortal(t *testing.T) {
 	now := time.Now().UTC()
 	portalID := uuid.NewString()
 	require.NoError(t, db.DB(ctx).Exec(`INSERT INTO mod_ai_hub_portals (id, org_id, handle, display_name, url,
-		org_handle, status, created_at, updated_at) VALUES (?, ?, ?, 'Partners', 'https://portal.example', 'default',
+		status, created_at, updated_at) VALUES (?, ?, ?, 'Partners', 'https://portal.example',
 		'active', ?, ?)`, portalID, w.org, "partners-"+suffix, now, now).Error)
 	require.NoError(t, db.DB(ctx).Exec(`INSERT INTO mod_ai_hub_publications (id, org_id, portal_id, item_id, kind,
 		is_draft, status, portal_ref, display_name, version, endpoint_url, agent_visibility, created_at, updated_at)

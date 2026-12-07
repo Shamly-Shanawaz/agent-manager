@@ -277,18 +277,6 @@ export const rootRouteMap: AppRoute = {
                             index: true,
                             children: {},
                         },
-                        // An MCP server's listing on one portal: its draft, publish and unpublish.
-                        mcpProxyListing: {
-                            path: ':portalHandle/mcp-proxies/:proxyId',
-                            index: true,
-                            children: {},
-                        },
-                        // An A2A agent's listing on one portal: its draft, publish and unpublish.
-                        agentPortalListing: {
-                            path: ':portalHandle/projects/:projectId/agents/:agentId',
-                            index: true,
-                            children: {},
-                        },
                     },
                 },
                 mcpProxies: {
@@ -306,6 +294,13 @@ export const rootRouteMap: AppRoute = {
                             children: {
                                 edit: {
                                     path: 'edit',
+                                    index: true,
+                                    children: {},
+                                },
+                                // The server's listing on one portal: its draft, publish and
+                                // unpublish (AI Hub module), under its Publish tab.
+                                publish: {
+                                    path: 'publish/:portalHandle',
                                     index: true,
                                     children: {},
                                 },
@@ -497,7 +492,15 @@ export const rootRouteMap: AppRoute = {
                                         publish: {
                                             path: "publish",
                                             index: true,
-                                            children: {},
+                                            children: {
+                                                // The agent's listing on one portal: its draft,
+                                                // publish and unpublish.
+                                                portal: {
+                                                    path: ":portalHandle",
+                                                    index: true,
+                                                    children: {},
+                                                },
+                                            },
                                         },
                                         // The plans the agent offers (AI Gateway, with the AI Hub).
                                         plans: {

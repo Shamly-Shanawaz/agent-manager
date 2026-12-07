@@ -38,13 +38,12 @@ import (
 
 const (
 	// MaxDefinitionBytes bounds a listing's definition.
-	MaxDefinitionBytes   = 1 << 20
-	maxListingName       = 255
-	maxListingVersion    = 30
-	maxListingDesc       = 1000
-	maxListingEndpoint   = 2048
-	viewPathMCP          = "/views/default/mcp/"
-	publicationAPIPrefix = "/api-portal/"
+	MaxDefinitionBytes = 1 << 20
+	maxListingName     = 255
+	maxListingVersion  = 30
+	maxListingDesc     = 1000
+	maxListingEndpoint = 2048
+	viewPathMCP        = "/views/default/mcp/"
 )
 
 // DefinitionCounts counts what a listing's definition lists.
@@ -133,6 +132,12 @@ type PublishingService interface {
 	ReplaceDraftDefinition(ctx context.Context, orgID, portalHandle, proxyHandle string, definition []byte) error
 	GetPublication(ctx context.Context, orgID, portalHandle, proxyHandle string) (*Listing, error)
 	GetPublicationDefinition(ctx context.Context, orgID, portalHandle, proxyHandle string) (json.RawMessage, error)
+	// GetDraftSyncedDefinition and GetPublicationSyncedDefinition return the MCP proxy's
+	// whole definition as the listing was last synced with it (the listing's own
+	// definition when that is not known). ReplaceDraftSyncedDefinition records it.
+	GetDraftSyncedDefinition(ctx context.Context, orgID, portalHandle, proxyHandle string) (json.RawMessage, error)
+	ReplaceDraftSyncedDefinition(ctx context.Context, orgID, portalHandle, proxyHandle string, definition []byte) error
+	GetPublicationSyncedDefinition(ctx context.Context, orgID, portalHandle, proxyHandle string) (json.RawMessage, error)
 	// Publish pushes the draft to the portal and makes it the live listing. It
 	// reports whether this is the first publish from here (a listing the portal
 	// already had under the handle is updated either way).
@@ -262,8 +267,10 @@ func (s *publishingService) SaveDraft(
 			Description: desc,
 			EndpointURL: proxy.URL,
 			Definition:  definitionFromProxy(proxy.Proxy),
-			CreatedBy:   actor,
-			UpdatedBy:   actor,
+			// A new draft lists everything the proxy offers: it is synced with it.
+			SyncedDefinition: definitionFromProxy(proxy.Proxy),
+			CreatedBy:        actor,
+			UpdatedBy:        actor,
 			// The plans it offers: the proxy's active ones unless the request names others.
 			SubscriptionPlans: plans,
 		}
@@ -289,7 +296,7 @@ func (s *publishingService) SaveDraft(
 				ErrDefinitionInvalid)
 		}
 		if refreshed != nil {
-			existing.Definition = refreshed
+			existing.Definition, existing.SyncedDefinition = refreshed, refreshed
 		}
 	}
 	if err := s.publications.UpdateDraft(ctx, existing, readAt); err != nil {
@@ -341,6 +348,67 @@ func (s *publishingService) ReplaceDraftDefinition(
 		}
 	}
 	return nil
+}
+
+func (s *publishingService) GetDraftSyncedDefinition(
+	ctx context.Context, orgID, portalHandle, proxyHandle string,
+) (json.RawMessage, error) {
+	draft, err := s.GetDraft(ctx, orgID, portalHandle, proxyHandle)
+	if err != nil {
+		return nil, err
+	}
+	return syncedDefinition(draft.Publication), nil
+}
+
+// ReplaceDraftSyncedDefinition records the MCP proxy's whole definition the draft was
+// just synced with. It may be empty (a proxy that offers nothing).
+func (s *publishingService) ReplaceDraftSyncedDefinition(
+	ctx context.Context, orgID, portalHandle, proxyHandle string, definition []byte,
+) error {
+	normalized, _, err := normalizeDefinition(definition, false)
+	if err != nil {
+		return err
+	}
+	portal, proxy, err := s.load(ctx, orgID, portalHandle, proxyHandle, false)
+	if err != nil {
+		return err
+	}
+	draft, err := s.get(ctx, orgID, proxy.itemID, portal.ID, true)
+	if err != nil {
+		return err
+	}
+	readAt := draft.UpdatedAt
+	draft.SyncedDefinition, draft.UpdatedBy = &normalized, callerID(ctx)
+	if err := s.publications.UpdateDraft(ctx, draft, readAt); err != nil {
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			return ErrDraftNotFound
+		case errors.Is(err, httpx.ErrConflict):
+			return err
+		default:
+			return fmt.Errorf("failed to save the draft's synced definition: %w", err)
+		}
+	}
+	return nil
+}
+
+func (s *publishingService) GetPublicationSyncedDefinition(
+	ctx context.Context, orgID, portalHandle, proxyHandle string,
+) (json.RawMessage, error) {
+	live, err := s.GetPublication(ctx, orgID, portalHandle, proxyHandle)
+	if err != nil {
+		return nil, err
+	}
+	return syncedDefinition(live.Publication), nil
+}
+
+// syncedDefinition is what the listing was last synced with; a listing saved before that
+// was recorded falls back to its own definition.
+func syncedDefinition(p *Publication) json.RawMessage {
+	if p.SyncedDefinition != nil {
+		return json.RawMessage(*p.SyncedDefinition)
+	}
+	return definitionOrEmpty(p.Definition)
 }
 
 func (s *publishingService) GetPublication(ctx context.Context, orgID, portalHandle, proxyHandle string) (*Listing, error) {
@@ -671,8 +739,7 @@ var portalConflictReasons = map[string]string{
 
 // mcpListingViewURL is the listing's page on the portal.
 func mcpListingViewURL(portal *Portal, ref string) string {
-	return strings.TrimRight(portal.LinkBase(), "/") + publicationAPIPrefix + url.PathEscape(portal.OrgHandle) +
-		viewPathMCP + url.PathEscape(ref)
+	return portal.LinkBase() + viewPathMCP + url.PathEscape(ref)
 }
 
 // definitionFromProxy builds a listing definition from a proxy's tools,
@@ -712,6 +779,12 @@ func definitionOrEmpty(def *string) json.RawMessage {
 // entry an object with a non-empty name. Other top-level keys are dropped. It
 // needs at least one entry.
 func NormalizeMCPDefinition(raw []byte) (string, DefinitionCounts, error) {
+	return normalizeDefinition(raw, true)
+}
+
+// normalizeDefinition is NormalizeMCPDefinition; needEntry says whether an empty
+// definition is refused.
+func normalizeDefinition(raw []byte, needEntry bool) (string, DefinitionCounts, error) {
 	if len(raw) > MaxDefinitionBytes {
 		return "", DefinitionCounts{}, ErrDefinitionTooLarge
 	}
@@ -744,7 +817,7 @@ func NormalizeMCPDefinition(raw []byte) (string, DefinitionCounts, error) {
 		out[kind] = items
 		total += len(items)
 	}
-	if total == 0 {
+	if total == 0 && needEntry {
 		return "", DefinitionCounts{}, fmt.Errorf("%w: it must list at least one tool, resource or prompt", ErrDefinitionInvalid)
 	}
 	encoded, err := json.Marshal(out)

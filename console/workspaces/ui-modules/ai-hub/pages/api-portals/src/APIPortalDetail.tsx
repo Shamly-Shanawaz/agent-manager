@@ -84,14 +84,14 @@ export function APIPortalDetail() {
 
   if (isLoading) {
     return (
-      <PageLayout title="API Portal" disableIcon backHref={listPath} backLabel="Back to Portals">
+      <PageLayout title="API Portal" disableIcon backHref={listPath} backLabel="Back to AI Hubs">
         <Skeleton variant="rounded" height={320} />
       </PageLayout>
     );
   }
   if (!portal) {
     return (
-      <PageLayout title="API Portal" disableIcon backHref={listPath} backLabel="Back to Portals">
+      <PageLayout title="API Portal" disableIcon backHref={listPath} backLabel="Back to AI Hubs">
         <StateNotice
           icon={SearchX}
           tone="error"
@@ -107,7 +107,7 @@ export function APIPortalDetail() {
       title={portal.name}
       disableIcon
       backHref={listPath}
-      backLabel="Back to Portals"
+      backLabel="Back to AI Hubs"
       description={portal.description || undefined}
       meta={
         <PageMetaItem icon={<Clock size={12} />}>
@@ -141,13 +141,10 @@ export function APIPortalDetail() {
                 <Field label="Handle">{portal.handle}</Field>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <Field label="Portal organization">{portal.orgHandle || "—"}</Field>
-              </Grid>
-              <Grid size={{ xs: 12, md: 6 }}>
                 <Field label="Portal URL">{portal.url}</Field>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <Field label="Public URL">{portal.publicUrl || "Same as the portal URL"}</Field>
+                <Field label="Public URL">{portal.publicUrl || `${portal.url}/api-portal/default`}</Field>
               </Grid>
             </Grid>
           </CardContent>

@@ -38,7 +38,7 @@ func newTestPortal(t *testing.T, repo PortalRepository, orgID, handle string) *P
 	t.Helper()
 	p := &Portal{
 		OrgID: orgID, Handle: handle, DisplayName: handle, URL: "https://" + handle + ".example.com",
-		OrgHandle: "acme", Status: PortalStatusActive,
+		Status: PortalStatusActive,
 	}
 	require.NoError(t, repo.Create(context.Background(), p, nil))
 	return p
@@ -63,12 +63,12 @@ func TestPortalRepositoryCreateUpdateDelete(t *testing.T) {
 
 	p := newTestPortal(t, repo, orgID, "dev-portal")
 	dup := &Portal{
-		OrgID: orgID, Handle: "dev-portal", DisplayName: "x", URL: "https://x", OrgHandle: "acme",
+		OrgID: orgID, Handle: "dev-portal", DisplayName: "x", URL: "https://x",
 		Status: PortalStatusActive,
 	}
 	assert.ErrorIs(t, repo.Create(ctx, dup, nil), ErrPortalHandleTaken)
 	sameURL := &Portal{
-		OrgID: orgID, Handle: "dev-portal-again", DisplayName: "x", URL: p.URL, OrgHandle: "acme",
+		OrgID: orgID, Handle: "dev-portal-again", DisplayName: "x", URL: p.URL,
 		Status: PortalStatusActive,
 	}
 	assert.ErrorIs(t, repo.Create(ctx, sameURL, nil), ErrPortalURLTaken, "one registration per portal per organization")
@@ -251,7 +251,7 @@ func TestPortalRepositoryCreateRollsBackWithItsTxStep(t *testing.T) {
 	repo := NewPortalRepository(db.GetDB())
 	boom := errors.New("secret store down")
 	p := &Portal{
-		OrgID: orgID, Handle: "rolled-back", DisplayName: "x", URL: "https://x", OrgHandle: "acme",
+		OrgID: orgID, Handle: "rolled-back", DisplayName: "x", URL: "https://x",
 		Status: PortalStatusActive,
 	}
 	ran := false
@@ -309,6 +309,8 @@ func TestPublicationRepositoryDetailsRoundTrip(t *testing.T) {
 	assert.Equal(t, []string{"gold", "silver"}, live.SubscriptionPlans)
 	draft2 := newTestDraft(t, repo, orgID, portal.ID, itemID, "v2")
 	draft2.Tags, draft2.SubscriptionPlans = []string{"c"}, []string{}
+	synced := `{"tools":[{"name":"a"},{"name":"b"}],"resources":[],"prompts":[]}`
+	draft2.SyncedDefinition = &synced
 	require.NoError(t, repo.UpdateDraft(ctx, draft2, draft2.UpdatedAt))
 	_, _, err = repo.Promote(ctx, orgID, draft2.ID, draft2.UpdatedAt, "bob")
 	require.NoError(t, err)
@@ -320,6 +322,8 @@ func TestPublicationRepositoryDetailsRoundTrip(t *testing.T) {
 	assert.Equal(t, []string{}, got.SubscriptionPlans, "a republish takes the draft's plans: none")
 	assert.Equal(t, AgentVisibilityVisible, got.AgentVisibility)
 	assert.Equal(t, "bob", valueOrEmpty(got.UpdatedBy))
+	require.NotNil(t, got.SyncedDefinition, "a republish takes what the draft was synced with")
+	assert.JSONEq(t, synced, *got.SyncedDefinition)
 }
 
 func TestPublicationRepositoryContentFollowsTheDraft(t *testing.T) {

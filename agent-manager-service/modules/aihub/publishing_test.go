@@ -67,7 +67,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{
 		portal: &Portal{
 			ID: uuid.New(), OrgID: testPortalOU, Handle: "partners", DisplayName: "Partners",
-			URL: "https://partners.internal:9545", OrgHandle: "default", Status: PortalStatusActive,
+			URL: "https://partners.internal:9545", Status: PortalStatusActive,
 		},
 		catalog: &stubCatalog{proxy: &mcpcatalogv1.Proxy{
 			ID: uuid.NewString(), Handle: "deepwiki", Name: "DeepWiki", Version: "v1",
@@ -146,6 +146,8 @@ func TestSaveDraftCreatesFromProxy(t *testing.T) {
 	assert.Equal(t, "https://gw.example.com/deepwiki/mcp", saved.EndpointURL)
 	assert.Equal(t, f.catalog.id(), saved.ItemID)
 	assert.JSONEq(t, twoTools, *saved.Definition)
+	require.NotNil(t, saved.SyncedDefinition, "a new draft is synced with the proxy")
+	assert.JSONEq(t, twoTools, *saved.SyncedDefinition)
 	assert.Equal(t, DefinitionCounts{Tools: 2}, l.Counts)
 	assert.Empty(t, l.ViewURL, "a draft has no page on the portal")
 }
@@ -200,6 +202,45 @@ func TestSaveDraftKeepsDefinitionUnlessRefreshed(t *testing.T) {
 		DraftInput{DisplayName: "D", Version: "v2", RefreshDefinition: true})
 	require.NoError(t, err)
 	assert.JSONEq(t, twoTools, *stored.Definition)
+	require.NotNil(t, stored.SyncedDefinition, "a refresh syncs the draft with the proxy")
+	assert.JSONEq(t, twoTools, *stored.SyncedDefinition)
+}
+
+// The synced definition records everything the server offered at the last sync, so the
+// console can tell a new tool from one left out on purpose.
+func TestDraftSyncedDefinition(t *testing.T) {
+	f := newFixture(t)
+	listed := `{"tools":[{"name":"ask"}],"resources":[],"prompts":[]}`
+	d := f.draft(listed)
+	f.onlyDraft(d)
+	var stored *Publication
+	f.pubs.UpdateDraftFunc = func(_ context.Context, p *Publication, _ time.Time) error {
+		stored = p
+		return nil
+	}
+	svc := f.service()
+	ctx := context.Background()
+
+	got, err := svc.GetDraftSyncedDefinition(ctx, testPortalOU, "partners", "deepwiki")
+	require.NoError(t, err)
+	assert.JSONEq(t, listed, string(got), "not recorded yet: the listing's own definition stands in")
+
+	require.NoError(t, svc.ReplaceDraftSyncedDefinition(ctx, testPortalOU, "partners", "deepwiki",
+		[]byte(`{"tools":[{"name":"ask"},{"name":"read_wiki"}],"x":1}`)))
+	require.NotNil(t, stored)
+	assert.JSONEq(t, `{"tools":[{"name":"ask"},{"name":"read_wiki"}],"resources":[],"prompts":[]}`, *stored.SyncedDefinition)
+	assert.JSONEq(t, listed, *stored.Definition, "what is listed is not touched")
+
+	got, err = svc.GetDraftSyncedDefinition(ctx, testPortalOU, "partners", "deepwiki")
+	require.NoError(t, err)
+	assert.JSONEq(t, *stored.SyncedDefinition, string(got))
+
+	require.NoError(t, svc.ReplaceDraftSyncedDefinition(ctx, testPortalOU, "partners", "deepwiki", []byte(`{}`)),
+		"a server that offers nothing can be synced with")
+	assert.JSONEq(t, `{"tools":[],"resources":[],"prompts":[]}`, *stored.SyncedDefinition)
+
+	err = svc.ReplaceDraftSyncedDefinition(ctx, testPortalOU, "partners", "deepwiki", []byte(`{"tools":[{}]}`))
+	assert.ErrorIs(t, err, ErrDefinitionInvalid)
 }
 
 func TestSaveDraftRefusals(t *testing.T) {
@@ -417,7 +458,7 @@ func TestPublishingNeedsTheCatalog(t *testing.T) {
 
 func TestListForProxy(t *testing.T) {
 	f := newFixture(t)
-	other := Portal{ID: uuid.New(), Handle: "main", DisplayName: "Main", URL: "https://main.internal", OrgHandle: "acme"}
+	other := Portal{ID: uuid.New(), Handle: "main", DisplayName: "Main", URL: "https://main.internal"}
 	draftOnMain := f.draft(twoTools)
 	draftOnMain.PortalID = other.ID
 	live := f.draft(twoTools)
@@ -441,9 +482,15 @@ func TestListForProxy(t *testing.T) {
 }
 
 func TestViewURLUsesPublicURL(t *testing.T) {
-	public := "https://portal.example.com/"
-	p := &Portal{URL: "https://api-portal:9544", PublicURL: &public, OrgHandle: "acme corp"}
-	assert.Equal(t, "https://portal.example.com/api-portal/acme%20corp/views/default/mcp/deep%2Fwiki", mcpListingViewURL(p, "deep/wiki"))
+	public := "https://portal.example.com/api-portal/acme/"
+	p := &Portal{URL: "https://api-portal:9544", PublicURL: &public}
+	assert.Equal(t, "https://portal.example.com/api-portal/acme/views/default/mcp/deep%2Fwiki", mcpListingViewURL(p, "deep/wiki"))
+	assert.Equal(t, "https://portal.example.com/api-portal/acme/views/default/agent/finance-triage", agentListingViewURL(p, "finance-triage"))
+}
+
+func TestViewURLWithoutPublicURLUsesTheDefaultOrganization(t *testing.T) {
+	p := &Portal{URL: "https://api-portal:9544/"}
+	assert.Equal(t, "https://api-portal:9544/api-portal/default/views/default/mcp/deepwiki", mcpListingViewURL(p, "deepwiki"))
 }
 
 func TestNormalizeMCPDefinition(t *testing.T) {

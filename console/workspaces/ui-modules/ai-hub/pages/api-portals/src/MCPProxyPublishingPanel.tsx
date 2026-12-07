@@ -34,7 +34,8 @@ export function MCPProxyPublishingPanel({ orgId, proxy }: MCPProxyPanelProps) {
   const canPublish = useFeatureAccess("api_portal_publish") && canReadPortals;
   const navigate = useNavigate();
   const location = useLocation();
-  const listingNode = absoluteRouteMap.children.org.children.apiPortals.children.mcpProxyListing;
+  const listingNode =
+    absoluteRouteMap.children.org.children.mcpProxies.children.view.children.publish;
 
   const openListing = (portalHandle: string) =>
     navigate(generatePath(listingNode.path, { orgId, portalHandle, proxyId: proxy.id }), {

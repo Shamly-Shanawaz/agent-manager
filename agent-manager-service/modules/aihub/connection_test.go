@@ -31,7 +31,7 @@ import (
 func TestCheckPortal(t *testing.T) {
 	portal := &Portal{
 		ID: uuid.New(), OrgID: testPortalOU, Handle: "partners", DisplayName: "Partners",
-		URL: "https://p.example.com", OrgHandle: DefaultPortalOrgHandle, Status: PortalStatusActive,
+		URL: "https://p.example.com", Status: PortalStatusActive,
 	}
 	portals := &PortalRepositoryMock{
 		GetByHandleFunc: func(_ context.Context, orgID, handle string) (*Portal, error) {

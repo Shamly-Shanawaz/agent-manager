@@ -147,10 +147,9 @@ export function useNavigationItems(): Array<
         type: "item",
         icon: <item.icon size={20} />,
         href,
-        isActive:
-          [item.route.wildPath, ...(item.activePaths ?? [])].some(
-            (pattern) => !!matchPath(pattern, pathname),
-          ) && !(item.inactivePaths ?? []).some((pattern) => !!matchPath(pattern, pathname)),
+        isActive: [item.route.wildPath, ...(item.activePaths ?? [])].some(
+          (pattern) => !!matchPath(pattern, pathname),
+        ),
         ...(item.locked ? { locked: true } : {}),
         ...(item.requires ? { requires: item.requires } : {}),
         ...(item.dividerBefore ? { dividerBefore: true } : {}),

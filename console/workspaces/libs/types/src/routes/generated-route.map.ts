@@ -257,16 +257,6 @@ export const generatedRouteMap =  {
               "path": "/org/:orgId/api-portals/:portalHandle/edit",
               "wildPath": "/org/:orgId/api-portals/:portalHandle/edit/*",
               "children": {}
-            },
-            "mcpProxyListing": {
-              "path": "/org/:orgId/api-portals/:portalHandle/mcp-proxies/:proxyId",
-              "wildPath": "/org/:orgId/api-portals/:portalHandle/mcp-proxies/:proxyId/*",
-              "children": {}
-            },
-            "agentPortalListing": {
-              "path": "/org/:orgId/api-portals/:portalHandle/projects/:projectId/agents/:agentId",
-              "wildPath": "/org/:orgId/api-portals/:portalHandle/projects/:projectId/agents/:agentId/*",
-              "children": {}
             }
           }
         },
@@ -286,6 +276,11 @@ export const generatedRouteMap =  {
                 "edit": {
                   "path": "/org/:orgId/mcp-proxies/view/:proxyId/edit",
                   "wildPath": "/org/:orgId/mcp-proxies/view/:proxyId/edit/*",
+                  "children": {}
+                },
+                "publish": {
+                  "path": "/org/:orgId/mcp-proxies/view/:proxyId/publish/:portalHandle",
+                  "wildPath": "/org/:orgId/mcp-proxies/view/:proxyId/publish/:portalHandle/*",
                   "children": {}
                 }
               }
@@ -475,7 +470,13 @@ export const generatedRouteMap =  {
                     "publish": {
                       "path": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/publish",
                       "wildPath": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/publish/*",
-                      "children": {}
+                      "children": {
+                        "portal": {
+                          "path": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/publish/:portalHandle",
+                          "wildPath": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/publish/:portalHandle/*",
+                          "children": {}
+                        }
+                      }
                     },
                     "plans": {
                       "path": "/org/:orgId/project/:projectId/agents/:agentId/environment/:envId/plans",

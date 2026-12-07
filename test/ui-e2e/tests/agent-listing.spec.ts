@@ -27,7 +27,7 @@ import { orgName, uniqueName } from '../support/env';
 // 1.0 agent, whose card URL is A2A_AGENT_CARD_URL (the AI Gateway accepts only public card
 // URLs). Without it, only the "not served by the gateway" path runs.
 const portalUrl = process.env.PORTAL_URL ?? 'https://host.docker.internal:19543';
-const publicUrl = process.env.PORTAL_PUBLIC_URL ?? 'https://localhost:19543';
+const publicUrl = process.env.PORTAL_PUBLIC_URL ?? 'https://localhost:19543/api-portal/default';
 const sharedKey = process.env.PORTAL_SHARED_KEY;
 const cardUrl = process.env.A2A_AGENT_CARD_URL;
 
@@ -81,10 +81,14 @@ test.describe('A2A agent listing', () => {
 
     // The listing page, opened directly, shows the same notice and no listing to edit.
     await page.goto(
-      `/org/${orgName}/api-portals/${portalHandle}/projects/${project}/agents/${agentName}`,
+      `/org/${orgName}/project/${project}/agents/${agentName}/environment/default/publish/${portalHandle}`,
     );
     await expect(page.getByText("Register the agent's card URL first")).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0);
+    // Under the agent's Publish tab: the agent's trail continues.
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
+      `Agents${agentName}Publish to ${portalName}`,
+    );
 
     // The API refuses a draft too, naming why.
     const draft = await api.ctx.put(`${listing()}/draft${q()}`, {

@@ -47,11 +47,13 @@ import {
   useGetMCPProxyListingThumbnail,
   useGetMCPProxyPublication,
   useGetMCPProxyPublicationDefinition,
+  useGetMCPProxyListingSyncedDefinition,
   useGetMCPProxyPublicationDraft,
   useListMCPProxyPublications,
   useGetMCPProxyPublicationDraftDefinition,
   usePublishMCPProxy,
   useReplaceMCPProxyPublicationDraftDefinition,
+  useReplaceMCPProxyPublicationDraftSyncedDefinition,
   useSaveMCPProxyDraftContent,
   useSaveMCPProxyPublicationDraft,
   useListSubscriptionPlans,
@@ -73,12 +75,16 @@ import {
   MAX_VERSION,
   MAX_URL,
   sameDefinition,
+  serverChanges,
+  isNewEntrySet,
+  syncDefinition,
   landingPageFromDetails,
   listingBanner,
   sameDetails,
   urlProblem,
   thumbnailProblem,
   type ListingDetails,
+  type ServerChange,
   type VersionView,
 } from "./listing";
 import { ListingDetailsTab, type ListingDetailsErrors } from "./subComponents/ListingDetailsTab";
@@ -103,6 +109,7 @@ const EMPTY_DEFINITION: MCPProxyDefinition = { tools: [], resources: [], prompts
 const noop = () => undefined;
 const NO_THUMBNAIL = "none";
 const NO_PLANS: string[] = [];
+const NO_CHANGES: ServerChange[] = [];
 const UNSAVED_LOST = " Your unsaved changes on this page will be lost.";
 
 function validate(details: ListingDetails): ListingDetailsErrors {
@@ -142,9 +149,10 @@ export function MCPProxyListingPage() {
     proxyId = "",
   } = useParams<{ orgId: string; portalHandle: string; proxyId: string }>();
   const params = { orgName: orgId, portalHandle, proxyId };
-  const proxyNode = absoluteRouteMap.children.org.children.mcpProxies.children.view;
-  const proxyPath = generatePath(proxyNode.path, { orgId, proxyId });
-  const backHref = useReturnTo(proxyPath);
+  const serversNode = absoluteRouteMap.children.org.children.mcpProxies;
+  const proxyPath = generatePath(serversNode.children.view.path, { orgId, proxyId });
+  // The server's Publish tab, where this page is opened from.
+  const backHref = useReturnTo(`${proxyPath}?tab=publish`);
   const canPublish = useFeatureAccess("api_portal_publish");
   const canReadPlans = useFeatureAccess("subscription_plan_read");
 
@@ -173,6 +181,14 @@ export function MCPProxyListingPage() {
   const liveDefQuery = useGetMCPProxyPublicationDefinition(params, {
     enabled: !!live && (!draft || showingPublished),
   });
+  // What the server offered when the listing was last synced: the draft's, else the live
+  // listing's (a new draft starts from it).
+  const draftSyncedQuery = useGetMCPProxyListingSyncedDefinition(params, "draft", {
+    enabled: !!draft,
+  });
+  const liveSyncedQuery = useGetMCPProxyListingSyncedDefinition(params, "publication", {
+    enabled: !!live && !draft,
+  });
   const draftThumbQuery = useGetMCPProxyListingThumbnail(params, "draft", {
     enabled: !!draft?.hasThumbnail,
   });
@@ -188,6 +204,7 @@ export function MCPProxyListingPage() {
 
   const saveDraft = useSaveMCPProxyPublicationDraft();
   const replaceDefinition = useReplaceMCPProxyPublicationDraftDefinition();
+  const replaceSynced = useReplaceMCPProxyPublicationDraftSyncedDefinition();
   const saveContent = useSaveMCPProxyDraftContent();
   const publish = usePublishMCPProxy();
   const unpublish = useUnpublishMCPProxy();
@@ -211,7 +228,8 @@ export function MCPProxyListingPage() {
   const proxy = proxyQuery.data;
   const loadError =
     portalQuery.error ?? proxyQuery.error ?? draftQuery.error ?? liveQuery.error ??
-    draftDefQuery.error ?? liveDefQuery.error ?? draftThumbQuery.error ?? liveThumbQuery.error ??
+    draftDefQuery.error ?? liveDefQuery.error ?? draftSyncedQuery.error ?? liveSyncedQuery.error ??
+    draftThumbQuery.error ?? liveThumbQuery.error ??
     draftPageQuery.error ?? livePageQuery.error;
   // The saved state the form starts from: the draft, else the live listing.
   const source = draft ?? live;
@@ -231,6 +249,7 @@ export function MCPProxyListingPage() {
     fresh(draftQuery) &&
     fresh(liveQuery) &&
     (draft ? fresh(draftDefQuery) : live ? fresh(liveDefQuery) : true) &&
+    (draft ? fresh(draftSyncedQuery) : live ? fresh(liveSyncedQuery) : true) &&
     // A new listing starts from the gateway URL, so wait for it (an error leaves the field empty).
     (draft ||
       live ||
@@ -277,6 +296,12 @@ export function MCPProxyListingPage() {
     if (live) return liveDefQuery.data ?? EMPTY_DEFINITION;
     return serverDefinition;
   }, [draft, live, draftDefQuery.data, liveDefQuery.data, serverDefinition]);
+  // A new listing is synced with the server as it is now.
+  const baselineSynced = useMemo<MCPProxyDefinition>(() => {
+    if (draft) return draftSyncedQuery.data ?? EMPTY_DEFINITION;
+    if (live) return liveSyncedQuery.data ?? EMPTY_DEFINITION;
+    return serverDefinition;
+  }, [draft, live, draftSyncedQuery.data, liveSyncedQuery.data, serverDefinition]);
   // The draft's own content, which a save compares against (none when there is no draft yet).
   // A thumbnail is compared by a token naming its version, not by its Blob: every refetch
   // returns a new Blob for the same image.
@@ -302,6 +327,7 @@ export function MCPProxyListingPage() {
 
   const [details, setDetails] = useState<ListingDetails>(EMPTY_DETAILS);
   const [definition, setDefinition] = useState<MCPProxyDefinition>(EMPTY_DEFINITION);
+  const [synced, setSynced] = useState<MCPProxyDefinition>(EMPTY_DEFINITION);
   const [thumbnail, setThumbnail] = useState<Blob | null>(null);
   const [thumbnailToken, setThumbnailToken] = useState(NO_THUMBNAIL);
   const [thumbnailName, setThumbnailName] = useState("thumbnail");
@@ -344,6 +370,7 @@ export function MCPProxyListingPage() {
     setThumbnailName("thumbnail");
     setDetails(baselineDetails);
     setDefinition(baselineDefinition);
+    setSynced(baselineSynced);
     setThumbnail(baselineThumbnail);
     setThumbnailToken(baselineThumbnailToken);
     setThumbnailError(undefined);
@@ -360,6 +387,7 @@ export function MCPProxyListingPage() {
     lastDirty.current =
       !sameDetails(details, baselineDetails) ||
       !sameDefinition(definition, baselineDefinition) ||
+      !sameDefinition(synced, baselineSynced) ||
       thumbnailToken !== baselineThumbnailToken ||
       landingPage.trim() !== baselineLandingPage.trim() ||
       !samePlanIds(plans, baselinePlans);
@@ -384,12 +412,34 @@ export function MCPProxyListingPage() {
   const isBusy =
     saveDraft.isPending ||
     replaceDefinition.isPending ||
+    replaceSynced.isPending ||
     saveContent.isPending ||
     publish.isPending ||
     unpublish.isPending ||
     deprecate.isPending ||
     refreshing;
-  const serverChanged = ready && !sameDefinition(baselineDefinition, serverDefinition);
+  // What changed on the server since the listing was synced; taken in only by the user.
+  const changes = useMemo(
+    () => (ready ? serverChanges(definition, synced, serverDefinition) : []),
+    [ready, definition, synced, serverDefinition],
+  );
+  const newEntrySet = ready && isNewEntrySet(synced, serverDefinition);
+  const syncWithServer = () => {
+    setDefinition(syncDefinition(definition, synced, serverDefinition));
+    setSynced(serverDefinition);
+  };
+  const loadFromServer = () => {
+    setDefinition(serverDefinition);
+    setSynced(serverDefinition);
+  };
+  const confirmReplace = () =>
+    addConfirmation({
+      analytics: { entity: "mcp-proxy", action: "replace-tools" },
+      title: "Replace the listing's tools?",
+      description: `All ${countEntries(serverDefinition)} tools, resources and prompts the MCP server offers now will be listed, ticked, and the ${countEntries(definition)} listed now dropped. The portal doesn't change until you publish.`,
+      confirmButtonText: "Replace",
+      onConfirm: loadFromServer,
+    });
 
   const deprecated = live?.status === "DEPRECATED";
   // As the API Control Plane: Save draft once there are edits; Publish (or Republish) always.
@@ -400,7 +450,11 @@ export function MCPProxyListingPage() {
   const canWork = canPublish && ready && hasEntries && !isBusy;
   const canSaveDraft = canWork && isDirty;
   const canPush = canWork && portalActive;
-  const isSaving = saveDraft.isPending || replaceDefinition.isPending || saveContent.isPending;
+  const isSaving =
+    saveDraft.isPending ||
+    replaceDefinition.isPending ||
+    replaceSynced.isPending ||
+    saveContent.isPending;
 
   /** Shows why the form can't be saved: takes the user to the tab with the problem. */
   const reveal = (): boolean => {
@@ -448,6 +502,8 @@ export function MCPProxyListingPage() {
       },
     });
     await replaceDefinition.mutateAsync({ params, body: definition });
+    // What the server offered at the last sync, so later changes can be told apart.
+    await replaceSynced.mutateAsync({ params, body: synced });
     // Content the draft doesn't hold yet (a new draft starts with none) is sent.
     const thumbnailChange =
       thumbnailToken === draftThumbnailToken
@@ -538,12 +594,17 @@ export function MCPProxyListingPage() {
       },
     });
 
-  const backLabel = "Back";
   const title = proxy ? `Publish ${proxy.name}` : "Publish MCP server";
+  // MCP servers › <server> › Publish to <portal>: the server's name leads to its Publish tab.
+  const breadcrumbs = [
+    { label: "MCP servers", href: generatePath(serversNode.path, { orgId }) },
+    { label: proxy?.name ?? "MCP server", href: backHref },
+    { label: portal ? `Publish to ${portal.name}` : "Publish" },
+  ];
 
   if ((!ready && !shown) || !portal || !proxy) {
     return (
-      <PageLayout title={title} disableIcon backHref={backHref} backLabel={backLabel}>
+      <PageLayout title={title} disableIcon breadcrumbs={breadcrumbs}>
         {loadError ? (
           <StateNotice
             icon={SearchX}
@@ -600,8 +661,7 @@ export function MCPProxyListingPage() {
     <PageLayout
       title={title}
       disableIcon
-      backHref={backHref}
-      backLabel={backLabel}
+      breadcrumbs={breadcrumbs}
       description={`To ${portal.name}`}
       actions={
         live?.viewUrl ? (
@@ -696,9 +756,13 @@ export function MCPProxyListingPage() {
                       showingPublished ? (liveDefQuery.data ?? EMPTY_DEFINITION) : definition
                     }
                     onChange={showingPublished ? noop : setDefinition}
+                    syncedDefinition={!showingPublished ? synced : undefined}
                     serverDefinition={!showingPublished ? serverDefinition : undefined}
-                    serverChanged={!showingPublished && serverChanged}
-                    onLoadFromServer={() => setDefinition(serverDefinition)}
+                    changes={showingPublished ? NO_CHANGES : changes}
+                    newEntrySet={!showingPublished && newEntrySet}
+                    onSync={syncWithServer}
+                    onReplace={confirmReplace}
+                    onLoadFromServer={loadFromServer}
                     disabled={!editable}
                   />
                 )}

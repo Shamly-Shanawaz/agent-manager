@@ -95,8 +95,6 @@ export const mcpProxiesPlugin: PluginManifest = {
       label: "MCP servers",
       icon: Plug,
       route: orgNav.mcpProxies,
-      // Also on the server's listing page on a portal (where it is published).
-      activePaths: [orgNav.apiPortals.children.mcpProxyListing.path],
       useActivation: useResourcesNav,
     },
   ],

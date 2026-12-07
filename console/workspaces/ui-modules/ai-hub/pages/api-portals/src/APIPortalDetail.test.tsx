@@ -94,7 +94,6 @@ const partners = {
   handle: "partners",
   name: "Partners",
   url: "https://p.example.com",
-  orgHandle: "default",
   status: "active",
   createdAt: "2026-12-01",
   description: "Our partners' portal",
@@ -135,7 +134,8 @@ describe("APIPortalDetail", () => {
     expect(screen.getByRole("heading", { name: "Partners" })).toBeInTheDocument();
     expect(screen.getByText("Added at 2026-12-01")).toBeInTheDocument();
     expect(screen.getByText("https://p.example.com")).toBeInTheDocument();
-    expect(screen.getByText("Same as the portal URL")).toBeInTheDocument();
+    expect(screen.getByText("https://p.example.com/api-portal/default")).toBeInTheDocument();
+    expect(screen.queryByText("Portal organization")).not.toBeInTheDocument();
     expect(screen.getByText("Connected")).toBeInTheDocument();
     expect(screen.getByText("Portal events steps")).toBeInTheDocument();
     expect(state.eventsProps[0]).toMatchObject({

@@ -172,11 +172,6 @@ export interface PluginNavItemContribution extends PluginContributionBase {
   /** Extra URL patterns that also highlight the item (e.g. an edit page). */
   activePaths?: string[];
   /**
-   * URL patterns under the item's route that belong to another item, so they don't
-   * highlight this one (e.g. a page another item claims with `activePaths`).
-   */
-  inactivePaths?: string[];
-  /**
    * Shell-defined slot to place the item in.
    *
    * The left navigation is one fixed menu that does not change with the

@@ -16,7 +16,7 @@
  * under the License.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { OxygenUIThemeProvider, PageContent } from "@wso2/oxygen-ui";
 import {
@@ -128,15 +128,7 @@ const coreModule: UIModuleManifest = {
         nav("Projects", "org", "/org/:orgId/projects", { section: "main", order: 2, orgOnly: true }),
         nav("Settings", "org", "/org/:orgId/settings", { section: "footer", pinBottom: true }),
         nav("Help", "org", "/org/:orgId/help", { section: "footer", dividerBefore: true }),
-        nav("Gateways", "org", "/org/:orgId/gateways", {
-          section: "resources",
-          // Claims a page under Portals, as MCP servers claims its listing page on a portal.
-          activePaths: ["/org/:orgId/portals/:portalHandle/gateways/:id"],
-        }),
-        nav("Portals", "org", "/org/:orgId/portals", {
-          section: "infrastructure",
-          inactivePaths: ["/org/:orgId/portals/:portalHandle/gateways/:id"],
-        }),
+        nav("Gateways", "org", "/org/:orgId/gateways", { section: "resources" }),
         nav("Orphan", "org", "/org/:orgId/orphan", { section: "no-such-slot" }),
         nav("Secrets", "org", "/org/:orgId/secrets", {
           section: "resources",
@@ -489,21 +481,6 @@ describe("OxygenLayout navigation", () => {
     renderAt("/org/acme/budgets");
     expect(screen.getByRole("button", { name: "Cost" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: /Budgets/ })).toBeInTheDocument();
-  });
-
-  it("leaves a page another item claims to that item (inactivePaths)", () => {
-    renderAt("/org/acme/portals/p1");
-    expect(screen.getByRole("button", { name: "Infrastructure" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    cleanup();
-    // A gateway's page on a portal belongs to Gateways: Portals' section stays closed.
-    renderAt("/org/acme/portals/p1/gateways/g1");
-    expect(screen.getByRole("button", { name: "Infrastructure" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
   });
 
   it("draws a divider above Resources only", () => {

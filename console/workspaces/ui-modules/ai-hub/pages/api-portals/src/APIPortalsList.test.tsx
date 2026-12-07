@@ -118,8 +118,7 @@ const portal = (handle: string, name: string, extra: Partial<APIPortal> = {}) =>
     handle,
     name,
     url: `https://${handle}.example.com`,
-    orgHandle: "default",
-    status: "active",
+      status: "active",
     createdAt: "2026-12-01",
     ...extra,
   }) as APIPortal;
@@ -146,13 +145,13 @@ beforeEach(() => {
 describe("APIPortalsList", () => {
   it("lists each portal with its URL, and the browser URL when it has one", () => {
     state.portals = [
-      portal("partners", "Partners", { publicUrl: "https://portal.example.com" }),
+      portal("partners", "Partners", { publicUrl: "https://portal.example.com/api-portal/acme" }),
       portal("eu", "EU"),
     ];
     renderList();
     expect(screen.getByText("Partners")).toBeInTheDocument();
     expect(screen.getByText("https://partners.example.com")).toBeInTheDocument();
-    expect(screen.getByText("Browser: https://portal.example.com")).toBeInTheDocument();
+    expect(screen.getByText("Browser: https://portal.example.com/api-portal/acme")).toBeInTheDocument();
     expect(screen.getAllByText("at 2026-12-01")).toHaveLength(2);
   });
 

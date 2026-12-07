@@ -142,11 +142,31 @@ export function AgentListingPage() {
     portalHandle = "",
     projectId = "",
     agentId = "",
-  } = useParams<{ orgId: string; portalHandle: string; projectId: string; agentId: string }>();
+    // The Publish tab's environment in the URL; only for the way back.
+    envId: routeEnvId = "",
+  } = useParams<{
+    orgId: string;
+    portalHandle: string;
+    projectId: string;
+    agentId: string;
+    envId: string;
+  }>();
   const params = { orgName: orgId, portalHandle, projectName: projectId, agentName: agentId };
   const agentParams = { orgName: orgId, projName: projectId, agentName: agentId };
   const agentNode = absoluteRouteMap.children.org.children.projects.children.agents;
-  const backHref = useReturnTo(generatePath(agentNode.path, { orgId, projectId, agentId }));
+  // The agent's Publish tab, where this page is opened from.
+  const backHref = useReturnTo(
+    generatePath(agentNode.children.environment.children.publish.path, {
+      orgId,
+      projectId,
+      agentId,
+      envId: routeEnvId,
+    }),
+  );
+  const agentsHref = generatePath(
+    absoluteRouteMap.children.org.children.projects.children.agentListing.path,
+    { orgId, projectId },
+  );
   // The agent's own Plans tab, where it offers plans (in the default environment, which Lite
   // routes it through).
   const agentPlansHref = generatePath(agentNode.children.environment.children.plans.path, {
@@ -542,10 +562,17 @@ export function AgentListingPage() {
     });
 
   const title = agent ? `Publish ${agent.displayName || agent.name}` : "Publish agent";
+  // Agents › <agent> › Publish to <portal>, continuing the agent's own trail; the agent's
+  // name leads to its Publish tab.
+  const breadcrumbs = [
+    { label: "Agents", href: agentsHref },
+    { label: agent ? agent.displayName || agent.name : "Agent", href: backHref },
+    { label: portal ? `Publish to ${portal.name}` : "Publish" },
+  ];
 
   if ((!ready && !shown) || !portal || !agent) {
     return (
-      <PageLayout title={title} disableIcon backHref={backHref} backLabel="Back">
+      <PageLayout title={title} disableIcon breadcrumbs={breadcrumbs}>
         {loadError ? (
           <StateNotice
             icon={SearchX}
@@ -594,8 +621,7 @@ export function AgentListingPage() {
       <PageLayout
         title={title}
         disableIcon
-        backHref={backHref}
-        backLabel="Back"
+        breadcrumbs={breadcrumbs}
         description={`To ${portal.name}`}
       >
         <NoCardUrlNotice a2aSettingsTo={a2aSettingsTo} />
@@ -607,8 +633,7 @@ export function AgentListingPage() {
     <PageLayout
       title={title}
       disableIcon
-      backHref={backHref}
-      backLabel="Back"
+      breadcrumbs={breadcrumbs}
       description={`To ${portal.name}`}
       actions={
         live?.viewUrl ? (

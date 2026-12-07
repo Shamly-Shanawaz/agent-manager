@@ -94,7 +94,7 @@ export function APIPortalsList() {
   const isEmpty = isListEmpty({ isLoading, count: portals.length, isFiltered: !!search.trim() });
   return (
     <PageLayout
-      title="Portals"
+      title="AI Hubs"
       description="The API Portal & AI Hub instances this control plane publishes MCP servers and agents to."
       disableIcon
       // With no portals yet, the empty state carries the only add button.

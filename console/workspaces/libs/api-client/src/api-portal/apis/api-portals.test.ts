@@ -49,6 +49,8 @@ import {
   getMCPProxyPublication,
   getMCPProxyPublicationDraft,
   replaceMCPProxyPublicationDraftDefinition,
+  getMCPProxyListingSyncedDefinition,
+  replaceMCPProxyPublicationDraftSyncedDefinition,
 } from "./api-portals";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -84,6 +86,31 @@ describe("getMCPProxyPublication", () => {
     http.httpGET.mockRejectedValue(httpError(404));
     await expect(getMCPProxyPublication(params)).resolves.toBeNull();
     expect(http.httpGET).toHaveBeenCalledWith(`${base}/publication`, { token: undefined });
+  });
+});
+
+describe("synced definitions", () => {
+  it("reads the draft's or the live listing's", async () => {
+    http.httpGET.mockImplementation(async () => json({ tools: [{ name: "ask" }] }));
+    await expect(getMCPProxyListingSyncedDefinition(params, "draft")).resolves.toEqual({
+      tools: [{ name: "ask" }],
+    });
+    expect(http.httpGET).toHaveBeenCalledWith(`${base}/draft/synced-definition`, {
+      token: undefined,
+    });
+    await getMCPProxyListingSyncedDefinition(params, "publication");
+    expect(http.httpGET).toHaveBeenCalledWith(`${base}/publication/synced-definition`, {
+      token: undefined,
+    });
+  });
+
+  it("records the draft's", async () => {
+    http.httpPUT.mockResolvedValue(new Response(null, { status: 204 }));
+    const body = { tools: [], resources: [], prompts: [] };
+    await replaceMCPProxyPublicationDraftSyncedDefinition(params, body);
+    expect(http.httpPUT).toHaveBeenCalledWith(`${base}/draft/synced-definition`, body, {
+      token: undefined,
+    });
   });
 });
 
@@ -170,8 +197,7 @@ describe("API portal documents", () => {
       displayName: "Partners",
       description: "For partners",
       url: "https://p.internal",
-      publicUrl: "https://p.example.com",
-      orgHandle: "default",
+      publicUrl: "https://p.example.com/api-portal/default",
     },
     status: { state: "active" as const, createdBy: "admin", updateTimestamp: "2026-11-26T11:00:00Z" },
   };
@@ -183,8 +209,7 @@ describe("API portal documents", () => {
       name: "Partners",
       description: "For partners",
       url: "https://p.internal",
-      publicUrl: "https://p.example.com",
-      orgHandle: "default",
+      publicUrl: "https://p.example.com/api-portal/default",
       status: "active",
       createdBy: "admin",
       createdAt: "2026-11-26T10:00:00Z",

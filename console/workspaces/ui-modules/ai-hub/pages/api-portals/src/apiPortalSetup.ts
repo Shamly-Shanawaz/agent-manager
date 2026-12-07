@@ -45,5 +45,13 @@ export const AGENT_MANAGER_PLACEHOLDER = "<agent-manager-internal-url>";
 /** The AI Hub's webhook receiver, on the internal server. */
 export const WEBHOOK_RECEIVER_PATH = "/m/ai-hub/webhooks/events";
 
-export const webhookTargetUrl = (): string =>
-  `${AGENT_MANAGER_PLACEHOLDER}${WEBHOOK_RECEIVER_PATH}`;
+/**
+ * The webhook receiver's URL. The receiver is on the internal server, the same one a
+ * gateway connects to, so it is built from the console's `gatewayControlPlaneUrl`
+ * (`CONSOLE_GATEWAY_CONTROL_PLANE_URL`), as the gateway setup steps are. Without it
+ * the address is left as a placeholder.
+ */
+export const webhookTargetUrl = (internalUrl?: string): string => {
+  const base = internalUrl?.trim().replace(/\/+$/, "");
+  return `${base || AGENT_MANAGER_PLACEHOLDER}${WEBHOOK_RECEIVER_PATH}`;
+};

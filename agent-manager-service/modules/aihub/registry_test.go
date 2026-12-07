@@ -46,7 +46,7 @@ func validPortalInput() PortalInput {
 		Name:      "Partners Portal",
 		Handle:    "partners",
 		URL:       "https://partners.example.internal:9545/",
-		PublicURL: "https://localhost:9545",
+		PublicURL: "https://localhost:9545/api-portal/default",
 		SharedKey: testPortalKey,
 	}
 }
@@ -56,7 +56,7 @@ func storedPortal(t *testing.T, secrets *fakeSecrets, status string) *Portal {
 	t.Helper()
 	p := &Portal{
 		ID: uuid.New(), OrgID: testPortalOU, Handle: "partners", DisplayName: "Partners",
-		URL: "https://partners.example.internal:9545", OrgHandle: "default", Status: status,
+		URL: "https://partners.example.internal:9545", Status: status,
 		UpdatedAt: time.Now().UTC().Truncate(time.Microsecond),
 	}
 	require.NoError(t, secrets.Put(context.Background(), testPortalOU, sharedKeyPath(p), testPortalKey))
@@ -82,7 +82,6 @@ func TestAPIPortalService_Create(t *testing.T) {
 	assert.Equal(t, "partners", p.Handle)
 	assert.Equal(t, "https://partners.example.internal:9545", p.URL, "trailing slash trimmed")
 	assert.Equal(t, PortalStatusActive, p.Status)
-	assert.Equal(t, DefaultPortalOrgHandle, p.OrgHandle)
 	require.NotNil(t, p.PublicURL)
 
 	key, err := secrets.Get(context.Background(), testPortalOU, sharedKeyPath(p))
@@ -114,20 +113,21 @@ func TestAPIPortalService_CreateKeepsTheKeyAsTyped(t *testing.T) {
 
 func TestAPIPortalService_CreateRejectsInvalidInput(t *testing.T) {
 	cases := map[string]func(in *PortalInput){
-		"empty name":            func(in *PortalInput) { in.Name = " " },
-		"uppercase handle":      func(in *PortalInput) { in.Handle = "Partners" },
-		"short handle":          func(in *PortalInput) { in.Handle = "ab" },
-		"handle ends in hyphen": func(in *PortalInput) { in.Handle = "partners-" },
-		"http url":              func(in *PortalInput) { in.URL = "http://portal.example.com" },
-		"url with credentials":  func(in *PortalInput) { in.URL = "https://user:pw@portal.example.com" },
-		"url with query":        func(in *PortalInput) { in.URL = "https://portal.example.com?x=1" },
-		"url with api-portal":   func(in *PortalInput) { in.URL = "https://portal.example.com/api-portal" },
-		"relative url":          func(in *PortalInput) { in.URL = "portal.example.com" },
-		"public url ftp":        func(in *PortalInput) { in.PublicURL = "ftp://portal.example.com" },
-		"short key":             func(in *PortalInput) { in.SharedKey = "abc" },
-		"non-hex key":           func(in *PortalInput) { in.SharedKey = strings.Repeat("z", 64) },
-		"bad org handle":        func(in *PortalInput) { in.OrgHandle = "acme corp" },
-		"long description":      func(in *PortalInput) { in.Description = strings.Repeat("d", 1001) },
+		"empty name":             func(in *PortalInput) { in.Name = " " },
+		"uppercase handle":       func(in *PortalInput) { in.Handle = "Partners" },
+		"short handle":           func(in *PortalInput) { in.Handle = "ab" },
+		"handle ends in hyphen":  func(in *PortalInput) { in.Handle = "partners-" },
+		"http url":               func(in *PortalInput) { in.URL = "http://portal.example.com" },
+		"url with credentials":   func(in *PortalInput) { in.URL = "https://user:pw@portal.example.com" },
+		"url with query":         func(in *PortalInput) { in.URL = "https://portal.example.com?x=1" },
+		"url with api-portal":    func(in *PortalInput) { in.URL = "https://portal.example.com/api-portal" },
+		"relative url":           func(in *PortalInput) { in.URL = "portal.example.com" },
+		"public url ftp":         func(in *PortalInput) { in.PublicURL = "ftp://portal.example.com" },
+		"short key":              func(in *PortalInput) { in.SharedKey = "abc" },
+		"non-hex key":            func(in *PortalInput) { in.SharedKey = strings.Repeat("z", 64) },
+		"public url without org": func(in *PortalInput) { in.PublicURL = "https://portal.example.com" },
+		"public url no org name": func(in *PortalInput) { in.PublicURL = "https://portal.example.com/api-portal/" },
+		"long description":       func(in *PortalInput) { in.Description = strings.Repeat("d", 1001) },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -219,6 +219,24 @@ func TestCanonicalPortalURL(t *testing.T) {
 	got, err := parsePortalURL("http://portal.example.com:80/", "publicUrl", true)
 	require.NoError(t, err)
 	assert.Equal(t, "http://portal.example.com", got)
+}
+
+func TestValidatePublicURLKeepsTheOrganization(t *testing.T) {
+	cases := map[string]string{
+		"https://Portal.Example.com:443/api-portal/acme/":                       "https://portal.example.com/api-portal/acme",
+		"http://localhost:9546/api-portal/acme-5103b0":                          "http://localhost:9546/api-portal/acme-5103b0",
+		"https://portal.example.com/api-portal/acme/views/default/mcp/deepwiki": "https://portal.example.com/api-portal/acme",
+		"https://example.com/dev/api-portal/default":                            "https://example.com/dev/api-portal/default",
+	}
+	for in, want := range cases {
+		got, err := validatePublicURL(in)
+		require.NoError(t, err, in)
+		require.NotNil(t, got, in)
+		assert.Equal(t, want, *got, in)
+	}
+	none, err := validatePublicURL("  ")
+	require.NoError(t, err)
+	assert.Nil(t, none, "empty means none")
 }
 
 func TestAPIPortalService_CreateRefusesOverLimit(t *testing.T) {

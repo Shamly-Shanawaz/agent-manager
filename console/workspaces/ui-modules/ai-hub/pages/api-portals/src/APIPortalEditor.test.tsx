@@ -88,7 +88,6 @@ const partners = {
   handle: "partners",
   name: "Partners",
   url: "https://p.example.com",
-  orgHandle: "default",
   description: "",
   status: "active",
   createdAt: "2026-12-01",
@@ -139,7 +138,6 @@ describe("adding an API portal", () => {
         handle: "partners-eu",
         url: "https://p.example.com",
         publicUrl: undefined,
-        orgHandle: undefined,
         description: undefined,
         sharedKey: KEY,
       },
@@ -176,14 +174,21 @@ describe("adding an API portal", () => {
     expect(screen.getByText(message)).toBeInTheDocument();
   });
 
-  it("takes an http public URL, but checks the other fields", () => {
+  it("takes an http public URL that names the organization, but checks the other fields", () => {
     renderAt("/org/acme/api-portals/create");
-    type("Public URL (optional)", "http://portal.example.com");
-    expect(screen.queryByText("Use an http or https URL")).not.toBeInTheDocument();
-    type("Public URL (optional)", "ftp://portal.example.com");
+    expect(screen.queryByLabelText(/Portal organization/)).not.toBeInTheDocument();
+    type("Public URL (optional)", "http://portal.example.com/api-portal/acme");
+    expect(
+      screen.queryByText(/Use an http or https URL|Include the organization/),
+    ).not.toBeInTheDocument();
+    type("Public URL (optional)", "https://portal.example.com/api-portal/acme/views/default/mcp/x");
+    expect(screen.queryByText(/Include the organization/)).not.toBeInTheDocument();
+    type("Public URL (optional)", "https://portal.example.com");
+    expect(screen.getByText(/Include the organization/)).toBeInTheDocument();
+    type("Public URL (optional)", "https://portal.example.com/api-portal/");
+    expect(screen.getByText(/Include the organization/)).toBeInTheDocument();
+    type("Public URL (optional)", "ftp://portal.example.com/api-portal/acme");
     expect(screen.getByText("Use an http or https URL")).toBeInTheDocument();
-    type("Portal organization (optional)", "not valid!");
-    expect(screen.getByText("Letters, digits, dots, underscores or hyphens")).toBeInTheDocument();
     type("Description (optional)", "x".repeat(1024));
     expect(screen.getByText("Use at most 1023 characters")).toBeInTheDocument();
     type("Name", "x".repeat(256));

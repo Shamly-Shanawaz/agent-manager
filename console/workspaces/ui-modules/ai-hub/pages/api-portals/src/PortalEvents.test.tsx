@@ -34,6 +34,14 @@ const state = vi.hoisted(() => ({
   removeVersion: { mutate: vi.fn(), isPending: false },
   removeSecret: { mutate: vi.fn(), isPending: false },
   addConfirmation: vi.fn(),
+  config: {} as { gatewayControlPlaneUrl?: string },
+}));
+
+vi.mock("@agent-management-platform/types", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  get globalConfig() {
+    return state.config;
+  },
 }));
 
 vi.mock("@agent-management-platform/api-client", () => ({
@@ -83,6 +91,7 @@ const renderEvents = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   Object.assign(state, {
+    config: {},
     access: new Set(ALL),
     secret: null,
     isLoading: false,
@@ -95,11 +104,22 @@ beforeEach(() => {
 });
 
 describe("PortalEvents", () => {
-  it("shows the webhook target the portal must call", () => {
+  it("shows the webhook target on the configured internal URL", () => {
+    state.config = { gatewayControlPlaneUrl: "https://amp.internal:9243/" };
+    renderEvents();
+    expect(
+      screen.getByText("https://amp.internal:9243/m/ai-hub/webhooks/events"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/with this control plane/)).not.toBeInTheDocument();
+  });
+
+  it("falls back to a placeholder, with a hint, when no internal URL is configured", () => {
+    state.config = {};
     renderEvents();
     expect(
       screen.getByText("<agent-manager-internal-url>/m/ai-hub/webhooks/events"),
     ).toBeInTheDocument();
+    expect(screen.getByText(/with this control plane/)).toBeInTheDocument();
   });
 
   it("generates a secret with the portal's handle as id and its name as name, and shows its value once", () => {

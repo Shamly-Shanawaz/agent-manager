@@ -701,8 +701,7 @@ func agentCardURL(p *Publication) string {
 
 // agentListingViewURL is the agent listing's page on the portal.
 func agentListingViewURL(portal *Portal, ref string) string {
-	return strings.TrimRight(portal.LinkBase(), "/") + publicationAPIPrefix + url.PathEscape(portal.OrgHandle) +
-		viewPathAgent + url.PathEscape(ref)
+	return portal.LinkBase() + viewPathAgent + url.PathEscape(ref)
 }
 
 // parseAgentCard reads what a listing's card offers; empty when it holds none.

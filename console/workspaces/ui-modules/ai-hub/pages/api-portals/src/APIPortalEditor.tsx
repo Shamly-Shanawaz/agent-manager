@@ -43,14 +43,14 @@ const MAX_NAME = 255;
 const MAX_URL = 500;
 const MAX_DESCRIPTION = 1023;
 const HANDLE_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
-const ORG_HANDLE_PATTERN = /^[A-Za-z0-9._-]+$/;
+/** A public URL names the portal organization: /api-portal/<org>, maybe a page under it. */
+const ORG_PATH_PATTERN = /\/api-portal\/[^/]+(\/|$)/;
 
 interface FormValues {
   name: string;
   handle: string;
   url: string;
   publicUrl: string;
-  orgHandle: string;
   description: string;
   /** The portal access key made in the portal; on edit, an optional replacement. */
   sharedKey: string;
@@ -61,7 +61,6 @@ const EMPTY: FormValues = {
   handle: "",
   url: "",
   publicUrl: "",
-  orgHandle: "",
   description: "",
   sharedKey: "",
 };
@@ -72,7 +71,6 @@ function valuesOf(p: APIPortal): FormValues {
     handle: p.handle,
     url: p.url,
     publicUrl: p.publicUrl ?? "",
-    orgHandle: p.orgHandle,
     description: p.description,
     sharedKey: "",
   };
@@ -105,6 +103,27 @@ function urlError(raw: string, allowHTTP: boolean, required: boolean): string | 
     return "Leave out credentials, a query or a fragment";
   }
   if (/\/api-portal(\/|$)/.test(u.pathname)) return "Use the portal's root URL, without /api-portal";
+  return undefined;
+}
+
+/** What is wrong with a public URL: the portal organization's URL as browsers open it. */
+function publicUrlError(raw: string): string | undefined {
+  const value = raw.trim();
+  if (!value) return undefined;
+  if (value.length > MAX_URL) return `Use at most ${MAX_URL} characters`;
+  let u: URL;
+  try {
+    u = new URL(value);
+  } catch {
+    return "Enter an absolute URL, e.g. https://portal.example.com/api-portal/acme";
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return "Use an http or https URL";
+  if (u.username || u.password || u.search || u.hash) {
+    return "Leave out credentials, a query or a fragment";
+  }
+  if (!ORG_PATH_PATTERN.test(u.pathname)) {
+    return "Include the organization, e.g. https://portal.example.com/api-portal/acme";
+  }
   return undefined;
 }
 
@@ -164,11 +183,7 @@ export function APIPortalEditor() {
       }
     }
     e.url = urlError(values.url, false, true);
-    e.publicUrl = urlError(values.publicUrl, true, false);
-    const org = values.orgHandle.trim();
-    if (org && (org.length > 100 || !ORG_HANDLE_PATTERN.test(org))) {
-      e.orgHandle = "Letters, digits, dots, underscores or hyphens";
-    }
+    e.publicUrl = publicUrlError(values.publicUrl);
     if (values.description.trim().length > MAX_DESCRIPTION) {
       e.description = `Use at most ${MAX_DESCRIPTION} characters`;
     }
@@ -203,7 +218,7 @@ export function APIPortalEditor() {
       if (editing && portalHandle) {
         // Send only what changed.
         const body: APIPortalUpdateRequest = {};
-        for (const k of ["name", "url", "publicUrl", "orgHandle", "description"] as const) {
+        for (const k of ["name", "url", "publicUrl", "description"] as const) {
           if (trimmed[k] !== initial[k]) body[k] = trimmed[k];
         }
         if (trimmed.sharedKey) body.sharedKey = trimmed.sharedKey;
@@ -217,7 +232,6 @@ export function APIPortalEditor() {
             handle: trimmed.handle,
             url: trimmed.url,
             publicUrl: trimmed.publicUrl || undefined,
-            orgHandle: trimmed.orgHandle || undefined,
             description: trimmed.description || undefined,
             sharedKey: trimmed.sharedKey,
           },
@@ -237,7 +251,7 @@ export function APIPortalEditor() {
       }
       disableIcon
       backHref={backPath}
-      backLabel={editing ? "Back to API Portal" : "Back to Portals"}
+      backLabel={editing ? "Back to API Portal" : "Back to AI Hubs"}
     >
       {children}
     </PageLayout>
@@ -322,27 +336,13 @@ export function APIPortalEditor() {
         <Grid size={{ xs: 12, xl: 8 }}>
           <TextInput
             label="Public URL (optional)"
-            placeholder="e.g. https://portal.example.com"
+            placeholder="e.g. https://portal.example.com/api-portal/acme"
             value={values.publicUrl}
             onChange={set("publicUrl")}
             error={!!show("publicUrl")}
             helperText={
               show("publicUrl") ??
-              "For \"View in portal\" links, if browsers use another address."
-            }
-            disabled={saving}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 6, xl: 4 }}>
-          <TextInput
-            label="Portal organization (optional)"
-            placeholder="default"
-            value={values.orgHandle}
-            onChange={set("orgHandle")}
-            error={!!show("orgHandle")}
-            helperText={
-              show("orgHandle") ??
-              "The key's organization handle, for \"View in portal\" links."
+              "The portal organization's address as browsers open it, used as is for \"View in portal\" links. Leave empty to use the default organization at the portal URL."
             }
             disabled={saving}
           />

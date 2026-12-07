@@ -24,10 +24,8 @@ type ApiPortalSpec struct {
 	Description *string `json:"description,omitempty"`
 	// The portal's root URL as this service reaches it, https, without /api-portal. Listings are pushed here.
 	Url *string `json:"url,omitempty"`
-	// The portal's root URL as people's browsers reach it, for \"View in portal\" links. Defaults to url. On update, an empty string clears it, so links use url.
+	// The portal organization's URL as people's browsers reach it, e.g. https://portal.example.com/api-portal/acme; \"View in portal\" links are built on it. Any page of the organization may be given: it is cut back to the organization. Defaults to the default organization under url (<url>/api-portal/default). On update, an empty string clears it.
 	PublicUrl *string `json:"publicUrl,omitempty"`
-	// The organization handle the portal serves (in its page URLs). Defaults to \"default\".
-	OrgHandle *string `json:"orgHandle,omitempty"`
 	// A portal access key created in the portal (Settings → Portal Access Keys), 64 hex characters; the portal files every call made with it under the portal organization the key belongs to. The portal's instance key from its config.toml is also accepted. Kept in the secret store, never returned. On update, a new key replaces the stored one: use a key of the same Portal Access Key (a rotation). As in Platform API, the URL and the key can change while listings are live: they must still reach the same portal organization, or its listings stay behind there.
 	SharedKey *string `json:"sharedKey,omitempty"`
 }
@@ -177,38 +175,6 @@ func (o *ApiPortalSpec) SetPublicUrl(v string) {
 	o.PublicUrl = &v
 }
 
-// GetOrgHandle returns the OrgHandle field value if set, zero value otherwise.
-func (o *ApiPortalSpec) GetOrgHandle() string {
-	if o == nil || IsNil(o.OrgHandle) {
-		var ret string
-		return ret
-	}
-	return *o.OrgHandle
-}
-
-// GetOrgHandleOk returns a tuple with the OrgHandle field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *ApiPortalSpec) GetOrgHandleOk() (*string, bool) {
-	if o == nil || IsNil(o.OrgHandle) {
-		return nil, false
-	}
-	return o.OrgHandle, true
-}
-
-// HasOrgHandle returns a boolean if a field has been set.
-func (o *ApiPortalSpec) HasOrgHandle() bool {
-	if o != nil && !IsNil(o.OrgHandle) {
-		return true
-	}
-
-	return false
-}
-
-// SetOrgHandle gets a reference to the given string and assigns it to the OrgHandle field.
-func (o *ApiPortalSpec) SetOrgHandle(v string) {
-	o.OrgHandle = &v
-}
-
 // GetSharedKey returns the SharedKey field value if set, zero value otherwise.
 func (o *ApiPortalSpec) GetSharedKey() string {
 	if o == nil || IsNil(o.SharedKey) {
@@ -262,9 +228,6 @@ func (o ApiPortalSpec) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.PublicUrl) {
 		toSerialize["publicUrl"] = o.PublicUrl
-	}
-	if !IsNil(o.OrgHandle) {
-		toSerialize["orgHandle"] = o.OrgHandle
 	}
 	if !IsNil(o.SharedKey) {
 		toSerialize["sharedKey"] = o.SharedKey

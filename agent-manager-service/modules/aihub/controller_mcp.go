@@ -37,6 +37,9 @@ type MCPController interface {
 	SaveMCPProxyDraft(w http.ResponseWriter, r *http.Request)
 	GetMCPProxyDraftDefinition(w http.ResponseWriter, r *http.Request)
 	ReplaceMCPProxyDraftDefinition(w http.ResponseWriter, r *http.Request)
+	GetMCPProxyDraftSyncedDefinition(w http.ResponseWriter, r *http.Request)
+	ReplaceMCPProxyDraftSyncedDefinition(w http.ResponseWriter, r *http.Request)
+	GetMCPProxyPublicationSyncedDefinition(w http.ResponseWriter, r *http.Request)
 	GetMCPProxyPublication(w http.ResponseWriter, r *http.Request)
 	GetMCPProxyPublicationDefinition(w http.ResponseWriter, r *http.Request)
 	PublishMCPProxy(w http.ResponseWriter, r *http.Request)
@@ -142,6 +145,45 @@ func (c *mcpController) ReplaceMCPProxyDraftDefinition(w http.ResponseWriter, r 
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c *mcpController) GetMCPProxyDraftSyncedDefinition(w http.ResponseWriter, r *http.Request) {
+	ouID, portal, proxy := publicationPath(r)
+	def, err := c.publications.GetDraftSyncedDefinition(r.Context(), ouID, portal, proxy)
+	if err != nil {
+		writeAPIPortalError(w, r, err, "Failed to get the draft's synced definition")
+		return
+	}
+	httpx.WriteSuccessResponse(w, http.StatusOK, def)
+}
+
+func (c *mcpController) ReplaceMCPProxyDraftSyncedDefinition(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxDefinitionBytes))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeAPIPortalError(w, r, ErrDefinitionTooLarge, "")
+			return
+		}
+		httpx.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	ouID, portal, proxy := publicationPath(r)
+	if err := c.publications.ReplaceDraftSyncedDefinition(r.Context(), ouID, portal, proxy, body); err != nil {
+		writeAPIPortalError(w, r, err, "Failed to replace the draft's synced definition")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c *mcpController) GetMCPProxyPublicationSyncedDefinition(w http.ResponseWriter, r *http.Request) {
+	ouID, portal, proxy := publicationPath(r)
+	def, err := c.publications.GetPublicationSyncedDefinition(r.Context(), ouID, portal, proxy)
+	if err != nil {
+		writeAPIPortalError(w, r, err, "Failed to get the published listing's synced definition")
+		return
+	}
+	httpx.WriteSuccessResponse(w, http.StatusOK, def)
 }
 
 func (c *mcpController) GetMCPProxyPublication(w http.ResponseWriter, r *http.Request) {
